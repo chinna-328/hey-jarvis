@@ -1,6 +1,17 @@
+import java.util.Properties
+
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
+}
+
+// Release signing comes from keystore.properties (never committed). Without it, release builds
+// fall back to the debug key so they can still be sideloaded for testing.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -15,12 +26,23 @@ android {
         applicationId = "com.screentalk"
         minSdk = 30
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 5
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Phones are arm64. Add the emulator ABI for testing with: ./gradlew ... -Pabis=arm64-v8a,x86_64
+        // Phones are arm64. Add the emulator ABI for local testing with: -Pabis=arm64-v8a,x86_64
         val abis = (project.findProperty("abis") as String? ?: "arm64-v8a").split(",")
         ndk { abiFilters += abis }
+    }
+
+    signingConfigs {
+        if (keystoreProps.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -28,8 +50,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the local debug key so the APK can be sideloaded directly.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -39,6 +60,16 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        checkDependencies = false
+        lintConfig = file("lint.xml")
+        htmlReport = true
+    }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
     packaging {
         // Compress native libs (ONNX Runtime is large) instead of storing them uncompressed.
@@ -57,33 +88,44 @@ android {
     }
 }
 
+ktlint {
+    version.set(libs.versions.ktlint.cli)
+    android.set(true)
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    baseline = file("detekt-baseline.xml")
+}
+
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
-    implementation(composeBom)
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.kotlinx.coroutines.android)
 
-    // LLM providers (official SDKs)
-    implementation("com.anthropic:anthropic-java:3.14.0")
-    implementation("com.google.genai:google-genai:2.6.0")
-    implementation("com.openai:openai-java:4.114.0")
+    // AI providers (official SDKs)
+    implementation(libs.anthropic.java)
+    implementation(libs.google.genai)
+    implementation(libs.openai.java)
 
-    // Custom wake phrase: offline speech recognition (model downloaded on demand)
-    implementation("com.alphacephei:vosk-android:0.3.75")
-    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    // Offline wake words: openWakeWord models (ONNX) and custom phrases (Vosk, model downloaded on demand)
+    implementation(libs.onnxruntime.android)
+    implementation(libs.vosk.android)
+    implementation(libs.jna) { artifact { type = "aar" } }
 
-    // Offline "Hey Jarvis" wake word (openWakeWord models)
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
-
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    implementation("androidx.compose.foundation:foundation")
-
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
+    testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.junit)
 }

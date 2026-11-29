@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Sideloaded personal app: no Play Store-only checks. -->
+    <issue id="ExpiredTargetSdkVersion" severity="ignore" />
+    <issue id="GradleDependency" severity="informational" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <!-- Hardcoded user-facing text must live in resources. -->
+    <issue id="HardcodedText" severity="error" />
+    <issue id="SetTextI18n" severity="error" />
+</lint>
