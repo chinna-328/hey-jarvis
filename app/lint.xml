@@ -4,7 +4,17 @@
     <issue id="ExpiredTargetSdkVersion" severity="ignore" />
     <issue id="GradleDependency" severity="informational" />
     <issue id="NewerVersionAvailable" severity="ignore" />
+    <!-- Phone app built for arm64 phones; x86_64 is added only for emulator builds (-Pabis). -->
+    <issue id="ChromeOsAbiSupport" severity="ignore" />
+    <!-- Third-party: google-http-client (pulled in by google-genai) ships an unused trust-all helper.
+         Jarvis never uses it; all traffic goes through the SDKs' default TLS verification. -->
+    <issue id="TrustAllX509TrustManager">
+        <ignore path="**/google-http-client-*.jar" />
+    </issue>
     <!-- Hardcoded user-facing text must live in resources. -->
     <issue id="HardcodedText" severity="error" />
     <issue id="SetTextI18n" severity="error" />
+    <!-- Calling a newer API on an older supported Android crashes: always an error. -->
+    <issue id="NewApi" severity="error" />
+    <issue id="InlinedApi" severity="error" />
 </lint>

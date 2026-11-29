@@ -12,7 +12,7 @@ class ActionParserTest {
             <action>{"type":"message","contact":"Mom","text":"On my way","app":"WhatsApp"}</action>"""
         assertEquals(
             listOf(PhoneAction.SetAlarm(7, 30, "Gym"), PhoneAction.Message("Mom", "On my way", "whatsapp")),
-            ActionParser.parse(text),
+            ActionParser.parse(text)
         )
     }
 
@@ -31,12 +31,14 @@ class ActionParserTest {
                 PhoneAction.Play("lofi beats", "youtube"),
                 PhoneAction.Message("Ravi", "", "sms"),
                 PhoneAction.Remember("User's name is Varun"),
-                PhoneAction.Flashlight(false),
+                PhoneAction.Flashlight(false)
             ),
-            ActionParser.parse("""<action>{"type":"play","query":"lofi beats"}</action>
+            ActionParser.parse(
+                """<action>{"type":"play","query":"lofi beats"}</action>
                 <action>{"type":"message","contact":"Ravi"}</action>
                 <action>{"type":"remember","fact":"User's name is Varun"}</action>
-                <action>{"type":"flashlight","on":false}</action>"""),
+                <action>{"type":"flashlight","on":false}</action>"""
+            )
         )
     }
 

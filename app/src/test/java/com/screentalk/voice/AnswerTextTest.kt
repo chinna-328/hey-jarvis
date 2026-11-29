@@ -9,18 +9,25 @@ class AnswerTextTest {
     fun removesOpenAiCitationLinks() {
         assertEquals(
             "It's 31°C and sunny in Delhi today.",
-            AnswerText.clean("It's 31°C and sunny in Delhi today. ([weather.com](https://weather.com/en-IN/weather/today/l/Delhi?utm_source=openai))"),
+            AnswerText.clean(
+                "It's 31°C and sunny in Delhi today. ([weather.com](https://weather.com/en-IN/weather/today/l/Delhi?utm_source=openai))"
+            )
         )
         assertEquals(
             "India won the match by 5 wickets.",
-            AnswerText.clean("India won the match by 5 wickets ([espn.in](https://www.espn.in/x?utm_source=openai), [bbc.com](https://bbc.com/y?utm_source=openai))."),
+            AnswerText.clean(
+                "India won the match by 5 wickets (" +
+                    "[espn.in](https://www.espn.in/x?utm_source=openai), [bbc.com](https://bbc.com/y?utm_source=openai))."
+            )
         )
     }
 
     @Test
     fun keepsLinkTextButDropsUrl() {
-        assertEquals("See the Reuters report for details.",
-            AnswerText.clean("See the [Reuters report](https://www.reuters.com/abc) for details."))
+        assertEquals(
+            "See the Reuters report for details.",
+            AnswerText.clean("See the [Reuters report](https://www.reuters.com/abc) for details.")
+        )
     }
 
     @Test

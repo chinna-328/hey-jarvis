@@ -3,8 +3,14 @@ package com.screentalk.actions
 import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
+import android.text.format.DateFormat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.screentalk.R
+import com.screentalk.core.AndroidStrings
+import com.screentalk.data.memory.MemoryRepository
+import java.io.File
+import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -27,13 +33,14 @@ class PhoneActionsTest {
 
     @Test
     fun runsActions() {
-        val a = PhoneActions(ctx)
+        val memory = MemoryRepository(File(ctx.cacheDir, "test-memory.json").apply { delete() })
+        val a = PhoneActions(ctx, memory, AndroidStrings(ctx))
         val alarm = a.run(PhoneAction.SetAlarm(7, 5, "Test"))
         assertTrue(alarm.message, alarm.ok)
-        assertEquals("Alarm set for 7:05 AM", alarm.message)
+        assertEquals(ctx.getString(R.string.act_alarm_set, DateFormat.getTimeFormat(ctx).format(sevenOFive())), alarm.message)
         assertTrue(a.run(PhoneAction.SetTimer(90, null)).ok)
-        assertTrue(a.run(PhoneAction.OpenApp("setings")).ok)        // typo still finds Settings
-        assertTrue(a.run(PhoneAction.Call("+91 98765 43210")).ok)    // a number said directly
+        assertTrue(a.run(PhoneAction.OpenApp("setings")).ok) // typo still finds Settings
+        assertTrue(a.run(PhoneAction.Call("+91 98765 43210")).ok) // a number said directly
         val reminder = a.run(PhoneAction.Remind("drink water", 30, null, null))
         assertTrue(reminder.message, reminder.ok)
         val unknown = a.run(PhoneAction.OpenApp("zzqx nonexistent"))
@@ -41,11 +48,26 @@ class PhoneActionsTest {
     }
 
     @Test
+    fun remembersAndForgets() {
+        val memory = MemoryRepository(File(ctx.cacheDir, "test-memory.json").apply { delete() })
+        val a = PhoneActions(ctx, memory, AndroidStrings(ctx))
+        assertTrue(a.run(PhoneAction.Remember("Likes tea")).ok)
+        assertEquals(listOf("Likes tea"), memory.facts.value)
+        assertTrue(a.run(PhoneAction.Forget("tea")).ok)
+        assertTrue(!a.run(PhoneAction.Forget("tea")).ok)
+    }
+
+    private fun sevenOFive() = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 7)
+        set(Calendar.MINUTE, 5)
+    }.time
+
+    @Test
     fun fuzzyMatching() {
         val items = listOf("WhatsApp" to 1, "Google Maps" to 2, "YouTube Music" to 3, "YouTube" to 4)
-        assertEquals(1, PhoneActions.bestMatch("whatsapp", items)?.second)
-        assertEquals(2, PhoneActions.bestMatch("maps", items)?.second)
-        assertEquals(4, PhoneActions.bestMatch("youtube", items)?.second)
-        assertEquals(1, PhoneActions.bestMatch("whatsap", items)?.second)
+        assertEquals(1, NameMatcher.best("whatsapp", items)?.second)
+        assertEquals(2, NameMatcher.best("maps", items)?.second)
+        assertEquals(4, NameMatcher.best("youtube", items)?.second)
+        assertEquals(1, NameMatcher.best("whatsap", items)?.second)
     }
 }

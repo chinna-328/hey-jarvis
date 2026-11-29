@@ -1,5 +1,6 @@
 package com.screentalk.actions
 
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Something Jarvis can do on the phone, requested by the model with an <action>{json}</action> tag. */
@@ -7,59 +8,95 @@ sealed interface PhoneAction {
     data class OpenApp(val name: String) : PhoneAction
     data class SetAlarm(val hour: Int, val minute: Int, val label: String?) : PhoneAction
     data class SetTimer(val seconds: Int, val label: String?) : PhoneAction
+
     /** Either [inMinutes] from now, or at [hour]:[minute] today/tomorrow. */
     data class Remind(val text: String, val inMinutes: Int?, val hour: Int?, val minute: Int?) : PhoneAction
     data class Call(val contact: String) : PhoneAction
-    data class Message(val contact: String, val text: String, val app: String) : PhoneAction
+    data class Message(val contact: String, val text: String, val app: String) : PhoneAction {
+        companion object {
+            const val SMS = "sms"
+            const val WHATSAPP = "whatsapp"
+        }
+    }
     data class Flashlight(val on: Boolean) : PhoneAction
     data class Navigate(val place: String) : PhoneAction
-    data class Play(val query: String, val app: String) : PhoneAction
+    data class Play(val query: String, val app: String) : PhoneAction {
+        companion object {
+            const val YOUTUBE = "youtube"
+            const val SPOTIFY = "spotify"
+        }
+    }
     data class OpenSettings(val page: String) : PhoneAction
     data class Remember(val fact: String) : PhoneAction
     data class Forget(val fact: String) : PhoneAction
 }
 
+/** Reads the `<action>{json}</action>` tags the AI adds to a reply (see [com.screentalk.llm.Prompts]). */
 object ActionParser {
     private val TAG = Regex("""<action>\s*(\{.*?\})\s*</action>""", RegexOption.DOT_MATCHES_ALL)
+    private val HOURS = 0..23
+    private val MINUTES = 0..59
+    private const val MAX_TIMER_S = 24 * 60 * 60
+    private const val MAX_REMINDER_MIN = 7 * 24 * 60
+
+    /** One parser per action type; each returns null when required fields are missing or out of range. */
+    private val parsers: Map<String, (Fields) -> PhoneAction?> = mapOf(
+        "open_app" to { f -> f.str("name")?.let(PhoneAction::OpenApp) },
+        "set_alarm" to ::alarm,
+        "set_timer" to { f -> f.int("seconds")?.takeIf { it in 1..MAX_TIMER_S }?.let { PhoneAction.SetTimer(it, f.str("label")) } },
+        "remind" to ::reminder,
+        "call" to { f -> f.str("contact")?.let(PhoneAction::Call) },
+        "message" to ::message,
+        "flashlight" to { f -> PhoneAction.Flashlight(f.bool("on", default = true)) },
+        "navigate" to { f -> f.str("place")?.let(PhoneAction::Navigate) },
+        "play" to ::play,
+        "open_settings" to { f -> PhoneAction.OpenSettings(f.str("page")?.lowercase() ?: "main") },
+        "remember" to { f -> f.str("fact")?.let(PhoneAction::Remember) },
+        "forget" to { f -> f.str("fact")?.let(PhoneAction::Forget) }
+    )
 
     /** All valid actions in [text]; malformed ones are ignored. */
     fun parse(text: String): List<PhoneAction> = TAG.findAll(text).mapNotNull { m ->
-        runCatching { toAction(JSONObject(m.groupValues[1])) }.getOrNull()
+        try {
+            val o = JSONObject(m.groupValues[1])
+            parsers[o.optString("type")]?.invoke(Fields(o))
+        } catch (_: JSONException) {
+            null
+        }
     }.toList()
 
-    private fun toAction(o: JSONObject): PhoneAction? {
+    private fun alarm(f: Fields): PhoneAction? {
+        val h = f.int("hour") ?: return null
+        val m = f.int("minute") ?: 0
+        return if (h in HOURS && m in MINUTES) PhoneAction.SetAlarm(h, m, f.str("label")) else null
+    }
+
+    private fun reminder(f: Fields): PhoneAction? {
+        val text = f.str("text") ?: return null
+        val inMin = f.int("in_minutes")?.takeIf { it in 1..MAX_REMINDER_MIN }
+        val h = f.int("hour")?.takeIf { it in HOURS }
+        val m = (f.int("minute") ?: 0).takeIf { it in MINUTES }
+        return if (inMin == null && h == null) null else PhoneAction.Remind(text, inMin, h, if (h != null) m else null)
+    }
+
+    private fun message(f: Fields): PhoneAction? {
+        val contact = f.str("contact") ?: return null
+        val app = f.str("app")?.lowercase().takeIf { it == PhoneAction.Message.WHATSAPP } ?: PhoneAction.Message.SMS
+        return PhoneAction.Message(contact, f.str("text").orEmpty(), app)
+    }
+
+    private fun play(f: Fields): PhoneAction? {
+        val query = f.str("query") ?: return null
+        val app = f.str("app")?.lowercase().takeIf { it == PhoneAction.Play.SPOTIFY } ?: PhoneAction.Play.YOUTUBE
+        return PhoneAction.Play(query, app)
+    }
+
+    /** Lenient field access: blank or "null" strings and non-numbers count as missing. */
+    private class Fields(private val o: JSONObject) {
         fun str(k: String) = o.optString(k, "").trim().takeIf { it.isNotEmpty() && it != "null" }
-        fun int(k: String) = if (o.has(k) && !o.isNull(k)) o.optInt(k, Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE } else null
-        return when (o.optString("type")) {
-            "open_app" -> str("name")?.let { PhoneAction.OpenApp(it) }
-            "set_alarm" -> {
-                val h = int("hour") ?: return null
-                val m = int("minute") ?: 0
-                if (h !in 0..23 || m !in 0..59) null else PhoneAction.SetAlarm(h, m, str("label"))
-            }
-            "set_timer" -> int("seconds")?.takeIf { it in 1..86_400 }?.let { PhoneAction.SetTimer(it, str("label")) }
-            "remind" -> {
-                val text = str("text") ?: return null
-                val inMin = int("in_minutes")?.takeIf { it in 1..60 * 24 * 7 }
-                val h = int("hour")?.takeIf { it in 0..23 }
-                val m = (int("minute") ?: 0).takeIf { it in 0..59 }
-                if (inMin == null && h == null) null else PhoneAction.Remind(text, inMin, h, if (h != null) m else null)
-            }
-            "call" -> str("contact")?.let { PhoneAction.Call(it) }
-            "message" -> {
-                val c = str("contact") ?: return null
-                val app = str("app")?.lowercase().takeIf { it == "whatsapp" } ?: "sms"
-                PhoneAction.Message(c, str("text").orEmpty(), app)
-            }
-            "flashlight" -> PhoneAction.Flashlight(o.optBoolean("on", true))
-            "navigate" -> str("place")?.let { PhoneAction.Navigate(it) }
-            "play" -> str("query")?.let {
-                PhoneAction.Play(it, str("app")?.lowercase().takeIf { a -> a == "spotify" } ?: "youtube")
-            }
-            "open_settings" -> PhoneAction.OpenSettings(str("page")?.lowercase() ?: "main")
-            "remember" -> str("fact")?.let { PhoneAction.Remember(it) }
-            "forget" -> str("fact")?.let { PhoneAction.Forget(it) }
-            else -> null
-        }
+
+        fun int(k: String): Int? = if (o.has(k) && !o.isNull(k)) o.optInt(k, Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE } else null
+
+        fun bool(k: String, default: Boolean) = o.optBoolean(k, default)
     }
 }

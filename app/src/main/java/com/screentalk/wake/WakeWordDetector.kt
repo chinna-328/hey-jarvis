@@ -30,18 +30,18 @@ class WakeWordDetector(context: Context, modelFile: String = "hey_jarvis_v0.1.on
     /** How many embeddings the classifier looks at (16 for hey_jarvis, ≈1.3 s). */
     val featureFrames: Int = (ww.inputInfo.getValue(wwIn).info as TensorInfo).shape[1].toInt()
 
-    private val prev = ShortArray(CONTEXT)                 // last 480 samples of the previous chunk
-    private val melBuf = ArrayDeque<FloatArray>()          // 32-bin mel frames
-    private val features = ArrayDeque<FloatArray>()        // 96-d embeddings
-    private var muted = 0                                  // predictions to force to 0
+    private val prev = ShortArray(CONTEXT) // last 480 samples of the previous chunk
+    private val melBuf = ArrayDeque<FloatArray>() // 32-bin mel frames
+    private val features = ArrayDeque<FloatArray>() // 96-d embeddings
+    private var muted = 0 // predictions to force to 0
 
     init {
         // Like openWakeWord: seed the embedding buffer from random noise, start the mel buffer at ones.
         reset()
         val rnd = Random(0)
         val noise = ShortArray(CHUNK)
-        repeat(50) {
-            for (i in noise.indices) noise[i] = rnd.nextInt(-1000, 1000).toShort()
+        repeat(NOISE_SEED_CHUNKS) {
+            for (i in noise.indices) noise[i] = rnd.nextInt(-NOISE_AMPLITUDE, NOISE_AMPLITUDE).toShort()
             updateFeatures(noise)
         }
         reset()
@@ -74,7 +74,10 @@ class WakeWordDetector(context: Context, modelFile: String = "hey_jarvis_v0.1.on
         for (i in 0 until n) features[start + i].copyInto(input, i * EMB_DIM)
         val score = run(ww, wwIn, input, longArrayOf(1, n.toLong(), EMB_DIM.toLong()))[0]
 
-        if (muted > 0) { muted--; return 0f }
+        if (muted > 0) {
+            muted--
+            return 0f
+        }
         return score
     }
 
@@ -88,7 +91,7 @@ class WakeWordDetector(context: Context, modelFile: String = "hey_jarvis_v0.1.on
         val spec = run(mel, melIn, audio, longArrayOf(1, audio.size.toLong()))
         val frames = spec.size / MEL_BINS
         for (f in 0 until frames) {
-            melBuf.addLast(FloatArray(MEL_BINS) { b -> spec[f * MEL_BINS + b] / 10f + 2f })
+            melBuf.addLast(FloatArray(MEL_BINS) { b -> spec[f * MEL_BINS + b] / MEL_SCALE + MEL_OFFSET })
         }
         while (melBuf.size > MEL_MAX) melBuf.removeFirst()
 
@@ -113,18 +116,27 @@ class WakeWordDetector(context: Context, modelFile: String = "hey_jarvis_v0.1.on
         env.createSession(context.assets.open("wakeword/$file").use { it.readBytes() }, opts)
 
     override fun close() {
-        mel.close(); emb.close(); ww.close(); opts.close()
+        mel.close()
+        emb.close()
+        ww.close()
+        opts.close()
     }
 
     companion object {
         const val SAMPLE_RATE = 16_000
-        const val CHUNK = 1280            // 80 ms
-        private const val CONTEXT = 480   // 3 × 160-sample hops
+        const val CHUNK = 1280 // 80 ms
+        private const val CONTEXT = 480 // 3 × 160-sample hops
         private const val MEL_BINS = 32
         private const val EMB_WINDOW = 76
         private const val EMB_DIM = 96
         private const val MEL_MAX = 970
         private const val FEATURE_MAX = 120
         private const val WARMUP = 5
+        private const val NOISE_SEED_CHUNKS = 50
+        private const val NOISE_AMPLITUDE = 1000
+
+        /** openWakeWord's mel normalisation: x / 10 + 2. */
+        private const val MEL_SCALE = 10f
+        private const val MEL_OFFSET = 2f
     }
 }

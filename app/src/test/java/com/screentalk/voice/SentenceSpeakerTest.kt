@@ -8,7 +8,10 @@ class SentenceSpeakerTest {
         val out = mutableListOf<String>()
         val s = SentenceSpeaker { out += it }
         var text = ""
-        chunks.forEach { text += it; s.update(text) }
+        chunks.forEach {
+            text += it
+            s.update(text)
+        }
         s.finish(text)
         return out
     }
@@ -29,10 +32,13 @@ class SentenceSpeakerTest {
 
     @Test
     fun cleansLinksAndNeverSpeaksActionTags() {
-        val out = run(listOf(
-            "Done! I set your alarm for 7 AM. ([clock.com](https://clock.com?utm_source=openai)) ",
-            "<action>{\"type\":\"set_al", "arm\",\"hour\":7}</action>",
-        ))
+        val out = run(
+            listOf(
+                "Done! I set your alarm for 7 AM. ([clock.com](https://clock.com?utm_source=openai)) ",
+                "<action>{\"type\":\"set_al",
+                "arm\",\"hour\":7}</action>"
+            )
+        )
         assertEquals(listOf("Done!", "I set your alarm for 7 AM."), out)
     }
 

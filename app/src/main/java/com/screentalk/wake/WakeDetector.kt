@@ -1,21 +1,23 @@
 package com.screentalk.wake
 
 import android.content.Context
-import com.screentalk.SettingsStore
-import com.screentalk.WakeWord
+import com.screentalk.data.settings.SettingsRepository
+import com.screentalk.data.settings.WakeWord
 
 /** Something that hears the wake word in 16 kHz audio, fed in [WakeWordDetector.CHUNK]-sample chunks. */
 interface WakeDetector : AutoCloseable {
     /** True when the wake word was just heard. */
     fun hears(chunk: ShortArray): Boolean
+
     /** Forget audio from before a pause (e.g. after a conversation). */
     fun reset()
+
     /** Ignore what's still in the buffer right after a detection. */
     fun suppress()
 
     companion object {
         /** The detector for the user's chosen wake word. */
-        fun create(context: Context, settings: SettingsStore): WakeDetector {
+        fun create(context: Context, settings: SettingsRepository): WakeDetector {
             val w = settings.wakeWord
             if (w == WakeWord.CUSTOM) {
                 val phrase = settings.customPhrase

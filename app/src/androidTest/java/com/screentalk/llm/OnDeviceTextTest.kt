@@ -21,7 +21,10 @@ class OnDeviceTextTest {
 
     @Test
     fun parsingAndSpeakingWorkOnAndroid() {
-        assertEquals(listOf(PhoneAction.SetAlarm(7, 0, null)), ActionParser.parse("ok <action>{\"type\":\"set_alarm\",\"hour\":7}</action>"))
+        assertEquals(
+            listOf(PhoneAction.SetAlarm(7, 0, null)),
+            ActionParser.parse("ok <action>{\"type\":\"set_alarm\",\"hour\":7}</action>")
+        )
         val out = mutableListOf<String>()
         SentenceSpeaker { out += it }.finish("One. Two! <action>{}</action>")
         assertEquals(listOf("One.", "Two!"), out)

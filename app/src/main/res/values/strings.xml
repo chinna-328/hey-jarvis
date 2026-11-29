@@ -1,7 +1,254 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- App and system entries -->
     <string name="app_name">Jarvis</string>
     <string name="a11y_label">Jarvis screen reader</string>
-    <string name="a11y_summary">Floating mic: ask questions about what\'s on your screen.</string>
-    <string name="a11y_description">Jarvis reads the text and a screenshot of the current screen only when you tap its floating mic button, and sends it with your question to the AI provider you chose (Gemini or Claude) to answer. Nothing is read or sent at any other time.</string>
+    <string name="a11y_summary">Floating button: ask questions about what’s on your screen.</string>
+    <string name="a11y_description">Jarvis reads the text and a screenshot of the current screen only when you call it (button, wake word or assistant gesture), and sends them with your question to the AI provider you chose (Gemini, Claude or ChatGPT). Nothing is read or sent at any other time.</string>
+
+    <!-- Common actions -->
+    <string name="action_allow">Allow</string>
+    <string name="action_open">Open</string>
+    <string name="action_close">Close</string>
+    <string name="action_done">Done</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_delete_all">Delete all</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_share">Share</string>
+    <string name="action_read_aloud">Read aloud</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_back">Back</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_clear">Clear</string>
+    <string name="cd_send">Send</string>
+    <string name="cd_send_now">Send now</string>
+    <string name="cd_talk">Talk</string>
+    <string name="cd_add_photo">Add a photo</string>
+    <string name="cd_attached_photo">Attached photo</string>
+    <string name="cd_photo_to_send">Photo to send</string>
+    <string name="cd_remove_photo">Remove photo</string>
+    <string name="cd_all_chats">All chats</string>
+    <string name="cd_rescan">Read the screen again</string>
+    <string name="cd_delete_chat">Delete chat</string>
+    <string name="cd_floating_button">Jarvis. Tap to chat, long-press to talk.</string>
+    <string name="cd_show_key">Show key</string>
+    <string name="cd_hide_key">Hide key</string>
+    <string name="cd_preview">Preview</string>
+    <string name="cd_forget">Forget this</string>
+
+    <!-- Conversation -->
+    <string name="phase_listening">Listening…</string>
+    <string name="phase_thinking">Thinking…</string>
+    <string name="phase_speaking">Speaking</string>
+    <string name="voice_listening_prompt">Go ahead, I’m listening</string>
+    <string name="input_hint">Message Jarvis</string>
+    <string name="input_hint_photo">Ask about this photo</string>
+    <string name="photo_take">Take photo</string>
+    <string name="photo_gallery">Choose from gallery</string>
+    <string name="from_the_web">From the web</string>
+    <string name="sheet_empty_title">How can I help?</string>
+    <string name="sheet_empty_subtitle">Ask anything. I can also see what’s on your screen.</string>
+    <string name="chat_empty_title">Ask Jarvis anything</string>
+    <string name="chat_empty_subtitle">Type or tap the mic.</string>
+    <string-array name="screen_suggestions">
+        <item>Summarize this screen</item>
+        <item>Explain this</item>
+        <item>What should I do here?</item>
+    </string-array>
+    <string-array name="app_suggestions">
+        <item>What’s the weather today?</item>
+        <item>Explain something simply</item>
+        <item>Help me write a message</item>
+    </string-array>
+    <string name="conv_add_key">Add your %s API key in Jarvis settings first.</string>
+    <string name="conv_default_photo_question">What’s in this photo?</string>
+    <string name="conv_no_speech">Didn’t hear anything. Tap the mic to try again.</string>
+    <string name="conv_no_speech_wake">Didn’t hear anything. Tap the mic or say “%s”.</string>
+    <string name="conv_refused">I can’t help with that one.</string>
+    <string name="conv_no_answer">I didn’t get an answer. Please try again.</string>
+
+    <!-- Speech errors -->
+    <string name="err_mic_permission">Microphone permission is off. Open the Jarvis app to allow it, or type your question.</string>
+    <string name="err_no_recognizer">No speech recognizer on this phone. Install or enable the Google app, or type your question.</string>
+    <string name="err_speech_network">Speech recognition needs internet. Check your connection.</string>
+    <string name="err_speech_generic">Speech error (%d). Tap the mic to retry, or type your question.</string>
+
+    <!-- AI provider errors -->
+    <string name="err_key_rejected">Your %s API key was rejected. Check it in Jarvis settings.</string>
+    <string name="err_rate_limit">%s is getting too many requests. Wait a moment and try again.</string>
+    <string name="err_quota">%s rate limit or quota reached. Check your billing, or wait a moment.</string>
+    <string name="err_model_forbidden">Your %s API key isn’t allowed to use this model.</string>
+    <string name="err_model_not_found">That %s model name wasn’t found. Check it in settings.</string>
+    <string name="err_busy">%s is busy right now. Try again in a moment.</string>
+    <string name="err_http">%1$s error %2$d. Try again.</string>
+    <string name="err_bad_request">%s couldn’t handle that request.</string>
+    <string name="err_offline">I couldn’t reach the internet. Check your connection.</string>
+    <string name="err_generic">Something went wrong: %s</string>
+
+    <!-- Phone actions -->
+    <string name="act_failed">That didn’t work: %s</string>
+    <string name="act_no_app">No app found for that</string>
+    <string name="act_app_opened">Opened %s</string>
+    <string name="act_app_not_found">I couldn’t find an app called “%s”</string>
+    <string name="act_app_cant_open">%s can’t be opened</string>
+    <string name="act_alarm_set">Alarm set for %s</string>
+    <string name="act_timer_set">Timer set for %s</string>
+    <string name="act_no_clock">No clock app found for alarms and timers</string>
+    <string name="act_reminder">Reminder at %1$s: %2$s</string>
+    <string name="act_dialer_ready">Dialer ready for %s. Tap Call.</string>
+    <string name="act_sms_ready">Message to %s ready. Tap Send.</string>
+    <string name="act_whatsapp_ready">WhatsApp message to %s ready. Tap Send.</string>
+    <string name="act_whatsapp_missing">WhatsApp isn’t installed</string>
+    <string name="act_need_contacts">Allow Contacts in Jarvis settings so I can find %s</string>
+    <string name="act_contact_not_found">I couldn’t find %s in your contacts</string>
+    <string name="act_flash_on">Flashlight on</string>
+    <string name="act_flash_off">Flashlight off</string>
+    <string name="act_no_flash">This phone has no flashlight</string>
+    <string name="act_directions">Directions to %s</string>
+    <string name="act_no_maps">No maps app found</string>
+    <string name="act_spotify">Playing “%s” on Spotify</string>
+    <string name="act_youtube">Searching YouTube for “%s”</string>
+    <string name="act_settings_opened">Opened %s settings</string>
+    <string name="act_remembered">Got it, I’ll remember that</string>
+    <string name="act_forgotten">Forgotten</string>
+    <string name="act_not_remembered">I don’t have that remembered</string>
+    <string name="duration_min_sec">%1$d min %2$d s</string>
+    <plurals name="duration_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="duration_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <string name="reminder_channel">Reminders</string>
+    <string name="reminder_title">Reminder</string>
+
+    <!-- Wake word -->
+    <string name="wake_channel_listening">Wake word listening</string>
+    <string name="wake_channel_alerts">Wake word alerts</string>
+    <string name="wake_notif_title">Listening for “%s”</string>
+    <string name="wake_notif_text">Audio stays on this phone until you say the wake word.</string>
+    <string name="wake_notif_off">Turn off</string>
+    <string name="wake_label_fallback">your wake word</string>
+    <string name="wake_paused_title">Wake word is paused</string>
+    <string name="wake_paused_text">Tap to turn wake-word listening back on.</string>
+    <string name="wake_no_reader">Jarvis: turn on screen access in the Jarvis app</string>
+
+    <!-- Home -->
+    <string name="home_new_chat">New chat</string>
+    <string name="home_search">Search chats</string>
+    <string name="home_no_results">No chats match “%s”</string>
+    <string name="home_empty_title">No chats yet</string>
+    <string name="home_empty">Tap the Jarvis button over any app. Your chats will appear here.</string>
+    <string name="home_empty_wake">Tap the Jarvis button over any app, or say “%s”. Your chats will appear here.</string>
+    <string name="home_chat_deleted">Chat deleted</string>
+    <string name="group_today">Today</string>
+    <string name="group_yesterday">Yesterday</string>
+    <string name="group_earlier">Earlier</string>
+    <string name="group_results">Results</string>
+    <string name="setup_title">Finish setup</string>
+    <string name="setup_api_key">Add an API key</string>
+    <string name="setup_microphone">Allow the microphone</string>
+    <string name="setup_screen_access">Turn on screen access</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_ai">AI provider</string>
+    <string name="settings_api_key">%s API key</string>
+    <string name="settings_get_key">Get a key at %s</string>
+    <string name="settings_model">Model</string>
+    <string name="test_connection">Test connection</string>
+    <string name="test_running">Testing…</string>
+    <string name="test_ok">Connected.</string>
+    <string name="test_need_key">Enter an API key first.</string>
+    <string name="test_key_info">Key %1$s · model %2$s</string>
+    <string name="hint_not_claude_key">This doesn’t look like a Claude key (they start with sk-ant-).</string>
+    <string name="hint_claude_key_for_openai">This is a Claude key. ChatGPT keys come from platform.openai.com/api-keys.</string>
+    <string name="hint_not_openai_key">This doesn’t look like an OpenAI key (they start with sk-).</string>
+    <string name="hint_not_gemini_key">This looks like a Claude or OpenAI key, not a Gemini key.</string>
+
+    <string name="settings_wake">Wake word</string>
+    <string name="wake_enable">Listen for a wake word</string>
+    <string name="wake_enable_detail">Say it any time to talk to Jarvis hands-free. Works offline.</string>
+    <string name="wake_not_listening">Not listening yet</string>
+    <string name="wake_custom">Custom name…</string>
+    <string name="wake_custom_label">Your wake word</string>
+    <string name="wake_custom_placeholder">e.g. hey friday</string>
+    <string name="wake_custom_tip">Two or three English words work best, like “hey friday” or “hey computer”.</string>
+    <string name="wake_unknown_words">Not in the offline dictionary: %s. Try other words.</string>
+    <string name="wake_model_ready">Speech model ready</string>
+    <string name="wake_model_downloading">Downloading speech model… %d%%</string>
+    <string name="wake_model_needed">Custom names need a one-time offline speech model (about 40 MB).</string>
+    <string name="wake_model_failed">Download failed. Check your connection and try again.</string>
+    <string name="wake_model_download">Download (40 MB)</string>
+    <string name="wake_sensitivity">Sensitivity</string>
+    <string name="wake_sensitivity_detail">Higher hears you more easily but may wake up by mistake.</string>
+
+    <string name="settings_voice">Voice</string>
+    <string name="voice_silence">Send after silence</string>
+    <string name="voice_speak">Speak answers</string>
+    <string name="voice_keep_listening">Keep listening after answers</string>
+    <string name="voice_keep_listening_detail">Ask follow-ups without the wake word.</string>
+    <string name="voice_card">Show voice card</string>
+    <string name="voice_card_detail">A small card with what you said while talking by voice.</string>
+    <string name="voice_web">Live web search</string>
+    <string name="voice_web_detail">For weather, news, prices and scores.</string>
+    <string name="voice_barge_in">Interrupt by talking</string>
+    <string name="voice_barge_in_detail">Start speaking while Jarvis talks and it stops to listen. Best with headphones.</string>
+
+    <string name="settings_language">Language &amp; voice</string>
+    <string name="language">Language</string>
+    <string name="language_auto">Same as phone</string>
+    <string name="voice">Voice</string>
+    <string name="voice_default">Default voice</string>
+    <string name="voice_default_install_more">Default voice (install more voices in Android text-to-speech settings)</string>
+    <string name="voice_female">Female %d</string>
+    <string name="voice_male">Male %d</string>
+    <string name="voice_generic">Voice %d</string>
+    <string name="voice_online">%s · online</string>
+    <string name="voice_offline">%s · offline</string>
+    <string name="voice_rate">Speaking speed</string>
+    <string name="voice_pitch">Pitch</string>
+
+    <string name="settings_memory">Memory</string>
+    <string name="memory_enable">Remember things about me</string>
+    <string name="memory_enable_detail">Say “remember that…”. Jarvis uses these facts in every chat.</string>
+    <string name="memory_empty">Nothing remembered yet.</string>
+    <string name="memory_clear">Clear memory</string>
+
+    <string name="settings_permissions">Permissions</string>
+    <string name="perm_allowed">Allowed</string>
+    <string name="perm_mic">Microphone</string>
+    <string name="perm_mic_detail">Needed to hear you</string>
+    <string name="perm_screen">Screen access</string>
+    <string name="perm_screen_detail">Lets Jarvis see the screen and show its button over apps</string>
+    <string name="perm_screen_help">In Accessibility, open Installed apps → Jarvis → turn it on. If it’s greyed out, open App info → ⋮ → Allow restricted settings.</string>
+    <string name="perm_app_info">App info</string>
+    <string name="perm_contacts">Contacts</string>
+    <string name="perm_contacts_detail">So Jarvis can call or message people by name</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_notifications_detail">Shows that the wake word is listening, and reminders</string>
+    <string name="perm_assistant">Default assistant (optional)</string>
+    <string name="perm_assistant_detail">Long-press home to open Jarvis</string>
+
+    <string name="settings_data">Data &amp; privacy</string>
+    <string name="data_clear_history">Clear chat history</string>
+    <string name="data_clear_history_detail">Delete all saved chats from this phone</string>
+    <string name="data_clear_title">Clear chat history?</string>
+    <string name="data_clear_text">All saved chats will be deleted. This can’t be undone.</string>
+    <string name="data_privacy">The screen is read only when you call Jarvis; its text and a screenshot go with your question to %s. Chats are saved only on this phone, without screen contents. API keys are encrypted.</string>
+
+    <!-- Number formats -->
+    <string name="percent">%d%%</string>
+    <string name="seconds_short">%d s</string>
+    <string name="times">%.1f×</string>
+    <string name="decimal">%.1f</string>
 </resources>

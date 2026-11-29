@@ -6,18 +6,22 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.view.View
-import com.screentalk.ChatController
 import com.screentalk.MainActivity
-import com.screentalk.ScreenCapture
 import com.screentalk.ScreenReaderService
-import com.screentalk.SettingsStore
-import com.screentalk.ui.ChatSheet
-import com.screentalk.ui.ComposeWindow
-import com.screentalk.ui.JarvisState
-import com.screentalk.ui.OverlayOwner
-import com.screentalk.TextCollector
-import com.screentalk.VoiceIO
+import com.screentalk.appContainer
+import com.screentalk.capture.Jpeg
+import com.screentalk.capture.ScreenCapture
+import com.screentalk.capture.TextCollector
+import com.screentalk.conversation.ConversationController
+import com.screentalk.conversation.ConversationDeps
+import com.screentalk.conversation.ConversationState
 import com.screentalk.llm.ScreenSnapshot
+import com.screentalk.overlay.ComposeWindow
+import com.screentalk.overlay.OverlayOwner
+import com.screentalk.ui.components.InputActions
+import com.screentalk.ui.overlay.ChatSheet
+import com.screentalk.ui.overlay.SheetActions
+import com.screentalk.voice.VoiceIO
 import com.screentalk.wake.WakeWordService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -26,21 +30,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Runs when the user long-presses home / uses the assistant gesture with Jarvis as the
- * default assistant. Android hands us the screen's view structure and a screenshot.
+ * Runs when the user long-presses home / uses the assistant gesture with Jarvis as the default
+ * assistant. Android hands over the screen's view structure and a screenshot (if allowed).
  */
 class AssistSession(context: Context) : VoiceInteractionSession(context) {
     private val scope = MainScope()
-    private val voice = VoiceIO(context)
     private val owner = OverlayOwner()
-    private val state = JarvisState()
-    private val settings = SettingsStore(context)
-    private val controller = ChatController(
-        context, state, voice, scope,
-        openSettings = {
-            hide()
-            startAssistantActivity(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_SETTINGS, true))
-        },
+    private val deps = context.appContainer
+    private val voice = VoiceIO(context, deps.settings, deps.strings)
+    private val state = ConversationState()
+    private val controller = ConversationController(
+        state = state,
+        speech = voice,
+        scope = scope,
+        deps = ConversationDeps(deps.settings, deps.chats, deps.memory, deps.providers, deps.actions, deps.strings)
     )
 
     private var text = TextCollector()
@@ -51,28 +54,17 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
     private var gotShot = false
     private var started = false
     private var timeout: Job? = null
-    private var root: View? = null
 
-    override fun onCreateContentView(): View {
-        val view = ComposeWindow(context, owner, onBack = { hide() }) {
-            ChatSheet(
-                state,
-                onSend = { controller.send(it) },
-                onMic = { controller.micPressed() },
-                onClose = { hide() },
-                onRescan = null,
-                onReadAloud = { controller.readAloud(it) },
-                onOpenHistory = {
-                    val id = controller.chatId
-                    hide()
-                    startAssistantActivity(Intent(context, MainActivity::class.java).apply {
-                        if (id != null) putExtra(MainActivity.EXTRA_CHAT_ID, id)
-                    })
-                },
+    override fun onCreateContentView(): View = ComposeWindow(context, owner, onBack = ::hide) {
+        ChatSheet(
+            state = state,
+            input = InputActions(controller::send, controller::micPressed),
+            actions = SheetActions(
+                onClose = ::hide,
+                onOpenHistory = { openApp(controller.chatId) },
+                onReadAloud = controller::readAloud
             )
-        }
-        root = view
-        return view
+        )
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
@@ -88,7 +80,10 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
         started = false
         // If the user turned off "use text/screenshot from screen", don't wait forever.
         timeout?.cancel()
-        timeout = scope.launch { delay(1500); begin() }
+        timeout = scope.launch {
+            delay(ASSIST_DATA_TIMEOUT_MS)
+            begin()
+        }
     }
 
     override fun onHandleAssist(state: AssistState) {
@@ -101,39 +96,48 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
         }
         if (state.index >= state.count - 1) {
             gotStructure = true
-            maybeBegin()
+            if (gotShot) begin()
         }
     }
 
     override fun onHandleScreenshot(screenshot: Bitmap?) {
         shot = screenshot
         gotShot = true
-        maybeBegin()
-    }
-
-    private fun maybeBegin() {
-        if (gotStructure && gotShot) begin()
+        if (gotStructure) begin()
     }
 
     private fun begin() {
         if (started) return
         started = true
         timeout?.cancel()
-        val jpeg = shot?.let { runCatching { ScreenCapture.toJpeg(it) }.getOrNull() }
+        val jpeg = shot?.let(Jpeg::encode)
         val screenText = text.toString()
         val reader = ScreenReaderService.instance
         if (screenText.isBlank() && jpeg == null && reader != null) {
             // Android sent no screen data ("Use text from screen" is off): read it ourselves.
             scope.launch {
                 setUiEnabled(false) // take our window off screen so the app below is readable
-                delay(400)
+                delay(HIDE_BEFORE_CAPTURE_MS)
                 val snap = reader.captureNow()
                 setUiEnabled(true)
                 controller.start(snap)
             }
         } else {
-            controller.start(ScreenSnapshot(appName ?: "this app", screenText, jpeg, appPkg))
+            controller.start(ScreenSnapshot(appName.orEmpty(), screenText, jpeg, appPkg))
         }
+    }
+
+    private fun openApp(chatId: String?) {
+        hide()
+        startAssistantActivity(
+            Intent(context, MainActivity::class.java).apply {
+                if (chatId !=
+                    null
+                ) {
+                    putExtra(MainActivity.EXTRA_CHAT_ID, chatId)
+                }
+            }
+        )
     }
 
     override fun onHide() {
@@ -149,5 +153,10 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
         scope.cancel()
         voice.release()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val ASSIST_DATA_TIMEOUT_MS = 1_500L
+        const val HIDE_BEFORE_CAPTURE_MS = 400L
     }
 }

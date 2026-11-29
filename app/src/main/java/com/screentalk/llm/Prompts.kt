@@ -35,7 +35,11 @@ object Prompts {
     /** The full system prompt: base rules, phone actions, and what Jarvis remembers. */
     fun system(memory: List<String> = emptyList(), languageName: String? = null): String = buildString {
         append(BASE).append("\n\n").append(ACTIONS)
-        if (languageName != null) append("\n\nThe user has set their language to $languageName. Reply in $languageName unless they speak another language.")
+        if (languageName !=
+            null
+        ) {
+            append("\n\nThe user has set their language to $languageName. Reply in $languageName unless they speak another language.")
+        }
         if (memory.isNotEmpty()) {
             append("\n\nThings the user asked you to remember about them (use when relevant):\n")
             memory.forEach { append("- ").append(it).append('\n') }

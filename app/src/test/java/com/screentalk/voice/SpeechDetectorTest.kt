@@ -1,11 +1,11 @@
 package com.screentalk.voice
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class SpeechDetectorTest {
     private val rnd = Random(1)

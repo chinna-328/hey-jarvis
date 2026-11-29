@@ -1,23 +1,25 @@
 package com.screentalk
 
 import android.accessibilityservice.AccessibilityService
-import android.animation.ValueAnimator
-import android.graphics.PixelFormat
+import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
-import android.view.Gravity
-import android.view.View
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.animation.OvershootInterpolator
+import com.screentalk.capture.ScreenCapture
+import com.screentalk.conversation.ConversationController
+import com.screentalk.conversation.ConversationDeps
+import com.screentalk.conversation.ConversationState
+import com.screentalk.conversation.Phase
 import com.screentalk.llm.ScreenSnapshot
-import com.screentalk.ui.ChatSheet
-import com.screentalk.ui.ComposeWindow
-import com.screentalk.ui.JarvisState
-import com.screentalk.ui.OverlayOwner
-import com.screentalk.ui.Phase
-import com.screentalk.ui.FloatingButton
-import com.screentalk.ui.VoiceIndicator
+import com.screentalk.overlay.OverlayOwner
+import com.screentalk.overlay.OverlayWindows
+import com.screentalk.ui.components.InputActions
+import com.screentalk.ui.overlay.ChatSheet
+import com.screentalk.ui.overlay.FloatingButton
+import com.screentalk.ui.overlay.SheetActions
+import com.screentalk.ui.overlay.VoiceCard
+import com.screentalk.ui.photo.PhotoPickerActivity
+import com.screentalk.voice.VoiceIO
 import com.screentalk.wake.WakeWordService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -26,93 +28,82 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Jarvis's overlays over every app:
- * - Reactor bubble: tap = chat sheet (continues a recent conversation on the same app), long-press = talk.
- * - "Hey Jarvis" ([onWakeWord]) / long-press: voice conversation with the compact HUD.
+ * Jarvis over every app (an accessibility service, so it can read the screen and draw overlays):
+ * - Floating button: tap = chat sheet (continues a recent chat on the same app), long-press = talk.
+ * - Wake word ([onWakeWord]) or long-press: voice conversation with a small voice card.
  * The screen is captured as context each time a conversation starts.
+ *
+ * Keep this class name and package: Android stores it in the enabled-accessibility-services setting.
  */
 class ScreenReaderService : AccessibilityService() {
     private val scope = MainScope()
     private val owner = OverlayOwner()
-    private lateinit var wm: WindowManager
+    private val state = ConversationState()
+    private lateinit var windows: OverlayWindows
     private lateinit var voice: VoiceIO
-    private lateinit var controller: ChatController
-    private lateinit var settings: SettingsStore
-    private val state = JarvisState()
-
-    private var bubble: View? = null
-    private lateinit var bubbleParams: WindowManager.LayoutParams
-    private var hud: View? = null
-    private var sheet: View? = null
-    private var hudRemoval: Job? = null
+    private lateinit var controller: ConversationController
+    private var cardRemoval: Job? = null
     private var capturing = false
-    private var suppressed = false
-    private var ownAppInFront = false
-
-    companion object {
-        /** The running service, used by the assistant mode and the wake-word service. */
-        var instance: ScreenReaderService? = null
-            private set
-
-        private const val CONTINUE_WINDOW_MS = 5 * 60_000L
-    }
 
     override fun onServiceConnected() {
-        wm = getSystemService(WindowManager::class.java)
-        settings = SettingsStore(this)
-        voice = VoiceIO(this)
-        controller = ChatController(this, state, voice, scope, openSettings = {
-            hideSheet()
-            openApp(settings = true)
-        })
-        controller.onPhaseChange = { onPhase(it) }
-        showBubble()
+        val c = appContainer
+        windows = OverlayWindows(this, owner)
+        voice = VoiceIO(this, c.settings, c.strings)
+        controller = ConversationController(
+            state = state,
+            speech = voice,
+            scope = scope,
+            deps = ConversationDeps(c.settings, c.chats, c.memory, c.providers, c.actions, c.strings)
+        )
+        controller.onPhaseChange = ::onPhase
+        windows.showBubble {
+            FloatingButton(
+                state = state,
+                onTap = ::onBubbleTap,
+                onLongPress = { startVoice(fromWake = false) },
+                onDrag = windows::moveBubble,
+                onDragEnd = windows::snapBubble
+            )
+        }
         instance = this
-
-        // Bring "Hey Jarvis" back after a reboot or app update.
-        if (settings.wakeEnabled && !WakeWordService.isRunning) WakeWordService.start(this)
+        // Bring wake-word listening back after a reboot or app update.
+        if (c.settings.wakeEnabled && !WakeWordService.isRunning) WakeWordService.start(this)
     }
 
-    // ---- entry points -------------------------------------------------------------------------
-
-    /** "Hey Jarvis" was heard: read the screen, chime, and talk by voice. */
+    /** The wake word was heard: read the screen, chime, and talk by voice. */
     fun onWakeWord() = startVoice(fromWake = true)
 
-    /** Hide the bubble (and close our windows) while the assistant session is showing. */
+    /** Hide the button (and close our windows) while the assistant session is showing. */
     fun setSuppressed(on: Boolean) {
-        suppressed = on
-        if (on) { controller.stop(); hideSheet(); hideHud(now = true) }
-        updateBubbleVisibility()
+        if (on) {
+            controller.stop()
+            windows.removeSheet()
+            hideCard(now = true)
+        }
+        windows.suppressed = on
     }
 
     /** Read the current screen (text + screenshot) without touching our own UI. */
     suspend fun captureNow(): ScreenSnapshot {
         val t = ScreenCapture.readText(this)
-        return ScreenSnapshot(t.appName, t.text, ScreenCapture.screenshot(this), t.packageName)
+        return ScreenSnapshot(t.appName.orEmpty(), t.text, ScreenCapture.screenshot(this), t.packageName)
     }
 
     private fun startVoice(fromWake: Boolean) {
-        if (capturing || suppressed) {
+        if (capturing || windows.suppressed) {
             if (fromWake) WakeWordService.hold(WakeWordService.HOLD_CONVERSATION, false)
             return
         }
         WakeWordService.hold(WakeWordService.HOLD_CONVERSATION, true)
-        if (sheet != null) { controller.micPressed(); return } // chat is open: just listen there
-        capturing = true
-        scope.launch {
-            try {
-                controller.stop(notify = false)
-                setOverlaysVisible(false)
-                delay(250) // keep our windows out of the screenshot
-                val snap = captureNow()
-                setOverlaysVisible(true)
-                if (settings.showVoiceHud) showHud()
-                chime()
-                delay(180)
-                controller.start(snap)
-            } finally {
-                capturing = false
-            }
+        if (windows.sheetShown) {
+            controller.micPressed() // chat is open: just listen there
+            return
+        }
+        withFreshScreen { snap ->
+            if (appContainer.settings.showVoiceCard) showCard()
+            chime()
+            delay(CHIME_GAP_MS)
+            controller.start(snap)
         }
     }
 
@@ -122,226 +113,152 @@ class ScreenReaderService : AccessibilityService() {
         val recent = System.currentTimeMillis() - controller.lastActive < CONTINUE_WINDOW_MS
         val sameApp = controller.screenPackage?.let { it.isNotEmpty() && it == ScreenCapture.foregroundPackage(this) } == true
         if (recent && sameApp) {
-            hideHud(now = true)
+            hideCard(now = true)
             showSheet()
         } else {
-            capture(listen = false)
+            openFreshChat()
         }
     }
 
-    /** Read the screen and open the chat with a fresh conversation. */
-    private fun capture(listen: Boolean) {
+    private fun openFreshChat() {
+        controller.stop()
+        WakeWordService.hold(WakeWordService.HOLD_PANEL, true)
+        withFreshScreen { snap ->
+            hideCard(now = true)
+            showSheet()
+            controller.start(snap, listenNow = false)
+        }
+    }
+
+    /** Hides our windows, captures the screen, shows them again, then runs [then]. */
+    private fun withFreshScreen(then: suspend (ScreenSnapshot) -> Unit) {
         if (capturing) return
         capturing = true
         scope.launch {
             try {
-                controller.stop()
-                WakeWordService.hold(WakeWordService.HOLD_PANEL, true)
-                setOverlaysVisible(false)
-                delay(250) // let the overlays disappear before the screenshot
+                controller.stop(notify = false)
+                windows.setAllVisible(false)
+                delay(HIDE_BEFORE_CAPTURE_MS) // keep our windows out of the screenshot
                 val snap = captureNow()
-                hideHud(now = true)
-                showSheet()
-                setOverlaysVisible(true)
-                controller.start(snap, listenNow = listen)
+                windows.setAllVisible(true)
+                then(snap)
             } finally {
                 capturing = false
             }
         }
     }
 
-    private fun chime() = runCatching {
-        ToneGenerator(AudioManager.STREAM_MUSIC, 60).apply {
-            startTone(ToneGenerator.TONE_PROP_ACK, 140)
-            scope.launch { delay(400); release() }
+    private fun chime() {
+        val tone = ToneGenerator(AudioManager.STREAM_MUSIC, CHIME_VOLUME)
+        tone.startTone(ToneGenerator.TONE_PROP_ACK, CHIME_MS)
+        scope.launch {
+            delay(CHIME_RELEASE_MS)
+            tone.release()
         }
     }
 
-    /** When a conversation ends, wake-word listening resumes and the HUD fades out. */
+    /** When a conversation ends, wake-word listening resumes and the voice card fades out. */
     private fun onPhase(p: Phase) {
         if (p == Phase.IDLE) {
             WakeWordService.hold(WakeWordService.HOLD_CONVERSATION, false)
-            if (hud != null) {
-                hudRemoval?.cancel()
-                hudRemoval = scope.launch { delay(2_500); hideHud(now = false) }
+            if (windows.cardShown) {
+                cardRemoval?.cancel()
+                cardRemoval = scope.launch {
+                    delay(CARD_LINGER_MS)
+                    hideCard(now = false)
+                }
             }
         } else {
-            hudRemoval?.cancel()
-            if (hud != null) state.hudVisible = true
+            cardRemoval?.cancel()
+            if (windows.cardShown) state.hudVisible = true
         }
     }
 
-    // ---- windows ------------------------------------------------------------------------------
-
-    private fun overlayParams(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(
-        w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT,
-    )
-
-    private fun showBubble() {
-        val size = dp(76)
-        val bounds = wm.currentWindowMetrics.bounds
-        bubbleParams = overlayParams(
-            size, size,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = bounds.width() - size - dp(4)
-            y = (bounds.height() * 0.45f).toInt()
-        }
-        val view = ComposeWindow(this, owner) {
-            FloatingButton(
-                state,
-                onTap = { onBubbleTap() },
-                onLongPress = { startVoice(fromWake = false) },
-                onDrag = { dx, dy -> moveBubble(dx, dy) },
-                onDragEnd = { snapBubble() },
-            )
-        }
-        wm.addView(view, bubbleParams)
-        bubble = view
-    }
-
-    private fun moveBubble(dx: Float, dy: Float) {
-        val v = bubble ?: return
-        bubbleParams.x += dx.toInt()
-        bubbleParams.y += dy.toInt()
-        wm.updateViewLayout(v, bubbleParams)
-    }
-
-    /** Spring the bubble to the nearest screen edge. */
-    private fun snapBubble() {
-        val v = bubble ?: return
-        val w = wm.currentWindowMetrics.bounds.width()
-        val size = bubbleParams.width
-        val target = if (bubbleParams.x + size / 2 < w / 2) -dp(4) else w - size + dp(4)
-        ValueAnimator.ofInt(bubbleParams.x, target).apply {
-            duration = 380
-            interpolator = OvershootInterpolator(1.2f)
-            addUpdateListener {
-                bubbleParams.x = it.animatedValue as Int
-                if (v.isAttachedToWindow) wm.updateViewLayout(v, bubbleParams)
-            }
-            start()
-        }
-    }
-
-    private fun showHud() {
-        hudRemoval?.cancel()
+    private fun showCard() {
+        cardRemoval?.cancel()
         state.hudVisible = true
-        if (hud != null) return
-        val lp = overlayParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-        ).apply { gravity = Gravity.BOTTOM }
-        val view = ComposeWindow(this, owner) {
-            VoiceIndicator(
-                state,
-                onExpand = { hideHud(now = true); showSheet() },
-                onClose = { controller.stop(); hideHud(now = false) },
+        windows.showCard {
+            VoiceCard(
+                state = state,
+                onExpand = {
+                    hideCard(now = true)
+                    showSheet()
+                },
+                onClose = {
+                    controller.stop()
+                    hideCard(now = false)
+                }
             )
         }
-        wm.addView(view, lp)
-        hud = view
     }
 
-    private fun hideHud(now: Boolean) {
-        hudRemoval?.cancel()
+    private fun hideCard(now: Boolean) {
+        cardRemoval?.cancel()
         state.hudVisible = false
-        val v = hud ?: return
-        hud = null
-        if (now) runCatching { wm.removeView(v) }
-        else scope.launch { delay(320); runCatching { wm.removeView(v) } } // let the exit animation play
+        if (now) {
+            windows.removeCard()
+        } else {
+            scope.launch {
+                delay(CARD_EXIT_MS) // let the exit animation play
+                windows.removeCard()
+            }
+        }
     }
 
     private fun showSheet() {
         WakeWordService.hold(WakeWordService.HOLD_PANEL, true)
-        if (sheet != null) { sheet?.visibility = View.VISIBLE; updateBubbleVisibility(); return }
-        val lp = overlayParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.FLAG_BLUR_BEHIND,
-        ).apply {
-            gravity = Gravity.BOTTOM
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            blurBehindRadius = dp(18)
-        }
-        val view = ComposeWindow(this, owner, onBack = { closeSheet() }) {
+        windows.showSheet(onBack = ::closeSheet) {
             ChatSheet(
-                state,
-                onSend = { controller.send(it) },
-                onMic = { controller.micPressed() },
-                onClose = { closeSheet() },
-                onRescan = { capture(listen = false) },
-                onOpenHistory = { val id = controller.chatId; closeSheet(); openApp(chatId = id) },
-                onPickPhoto = { camera -> pickPhoto(camera) },
-                onClearPhoto = { controller.clearPhoto() },
-                onReadAloud = { controller.readAloud(it) },
+                state = state,
+                input = InputActions(controller::send, controller::micPressed, ::pickPhoto, controller::clearPhoto),
+                actions = SheetActions(
+                    onClose = ::closeSheet,
+                    onRescan = ::openFreshChat,
+                    onOpenHistory = {
+                        val id = controller.chatId
+                        closeSheet()
+                        openApp(chatId = id)
+                    },
+                    onReadAloud = controller::readAloud
+                )
             )
         }
-        wm.addView(view, lp)
-        sheet = view
-        updateBubbleVisibility()
     }
 
     private fun closeSheet() {
         controller.stop()
-        hideSheet()
-    }
-
-    private fun hideSheet() {
-        sheet?.let { runCatching { wm.removeView(it) } }
-        sheet = null
-        updateBubbleVisibility()
+        windows.removeSheet()
         WakeWordService.hold(WakeWordService.HOLD_PANEL, false)
     }
 
     /** Hide the sheet while the camera or gallery is open, then attach the photo. */
     private fun pickPhoto(camera: Boolean) {
-        sheet?.visibility = View.GONE
-        com.screentalk.ui.PhotoPickerActivity.launch(this, camera) { jpeg ->
+        windows.setSheetHidden(true)
+        PhotoPickerActivity.launch(this, camera) { jpeg ->
             scope.launch {
-                sheet?.visibility = View.VISIBLE
+                windows.setSheetHidden(false)
                 if (jpeg != null) controller.attachPhoto(jpeg)
             }
         }
     }
 
-    /** Open the Jarvis app: a saved chat, settings, or the chat list. */
-    private fun openApp(chatId: String? = null, settings: Boolean = false) {
+    /** Open the Jarvis app on a saved chat, or on the chat list. */
+    private fun openApp(chatId: String?) {
         startActivity(
-            android.content.Intent(this, MainActivity::class.java)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .apply {
-                    if (chatId != null) putExtra(MainActivity.EXTRA_CHAT_ID, chatId)
-                    if (settings) putExtra(MainActivity.EXTRA_SETTINGS, true)
-                }
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .apply { if (chatId != null) putExtra(MainActivity.EXTRA_CHAT_ID, chatId) }
         )
     }
 
-    private fun setOverlaysVisible(on: Boolean) {
-        val vis = if (on) View.VISIBLE else View.INVISIBLE
-        hud?.visibility = vis
-        sheet?.visibility = vis
-        if (on) updateBubbleVisibility() else bubble?.visibility = View.INVISIBLE
-    }
-
-    private fun updateBubbleVisibility() {
-        bubble?.visibility = if (suppressed || ownAppInFront || sheet != null) View.GONE else View.VISIBLE
-    }
-
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        // Hide the reactor while Jarvis's own settings screen is visible (our overlays don't count).
-        val front = runCatching {
-            windows.any {
-                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
-                    it.root?.packageName?.toString() == packageName
-            }
-        }.getOrDefault(false)
-        if (front != ownAppInFront) { ownAppInFront = front; updateBubbleVisibility() }
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !::windows.isInitialized) return
+        // Hide the button while Jarvis's own app is visible.
+        windows.ownAppInFront = ScreenCapture.ownAppVisible(this)
     }
 
     override fun onInterrupt() {
-        voice.stopSpeaking()
+        if (::voice.isInitialized) voice.stopSpeaking()
     }
 
     override fun onDestroy() {
@@ -350,8 +267,23 @@ class ScreenReaderService : AccessibilityService() {
         WakeWordService.hold(WakeWordService.HOLD_PANEL, false)
         scope.cancel()
         if (::voice.isInitialized) voice.release()
-        listOfNotNull(bubble, hud, sheet).forEach { runCatching { wm.removeView(it) } }
+        if (::windows.isInitialized) windows.removeAll()
         owner.destroy()
         super.onDestroy()
+    }
+
+    companion object {
+        /** The running service, used by the assistant mode and the wake-word service. */
+        var instance: ScreenReaderService? = null
+            private set
+
+        private const val CONTINUE_WINDOW_MS = 5 * 60_000L
+        private const val HIDE_BEFORE_CAPTURE_MS = 250L
+        private const val CHIME_GAP_MS = 180L
+        private const val CHIME_VOLUME = 60
+        private const val CHIME_MS = 140
+        private const val CHIME_RELEASE_MS = 400L
+        private const val CARD_LINGER_MS = 2_500L
+        private const val CARD_EXIT_MS = 320L
     }
 }

@@ -8,7 +8,7 @@ package com.screentalk.voice
 class Endpointer(
     private val silenceMs: Long,
     startedAt: Long,
-    private val startTimeoutMs: Long = maxOf(silenceMs, 5_000L),
+    private val startTimeoutMs: Long = maxOf(silenceMs, MIN_START_TIMEOUT_MS)
 ) {
     private val finals = mutableListOf<String>()
     private var partial = ""
@@ -49,4 +49,9 @@ class Endpointer(
 
     fun shouldFinish(now: Long): Boolean =
         now - lastSpeechAt >= if (heardSpeech) silenceMs else startTimeoutMs
+
+    private companion object {
+        /** However short the silence window, give the user this long to start talking. */
+        const val MIN_START_TIMEOUT_MS = 5_000L
+    }
 }

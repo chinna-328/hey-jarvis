@@ -14,8 +14,12 @@ class GeminiProvider(apiKey: String, private val model: String, private val webS
     private val client: Client = Client.builder().apiKey(apiKey).build()
 
     override suspend fun stream(
-        screen: ScreenSnapshot, history: List<Turn>, question: String, photo: ByteArray?,
-        ctx: RequestContext, onText: (String) -> Unit,
+        screen: ScreenSnapshot,
+        history: List<Turn>,
+        question: String,
+        photo: ByteArray?,
+        ctx: RequestContext,
+        onText: (String) -> Unit
     ): Answer = withContext(Dispatchers.IO) {
         val config = GenerateContentConfig.builder()
             .systemInstruction(Content.fromParts(Part.fromText(ctx.system)))
@@ -32,12 +36,19 @@ class GeminiProvider(apiKey: String, private val model: String, private val webS
         client.models.generateContentStream(model, contents, config).use { rs ->
             for (chunk in rs) {
                 ensureActive()
-                chunk.text()?.let { if (it.isNotEmpty()) { text.append(it); onText(text.toString()) } }
-                if (!usedWeb) usedWeb = chunk.candidates().orElse(emptyList()).any { c ->
-                    c.groundingMetadata().flatMap { it.webSearchQueries() }.map { it.isNotEmpty() }.orElse(false)
+                chunk.text()?.let {
+                    if (it.isNotEmpty()) {
+                        text.append(it)
+                        onText(text.toString())
+                    }
+                }
+                if (!usedWeb) {
+                    usedWeb = chunk.candidates().orElse(emptyList()).any { c ->
+                        c.groundingMetadata().flatMap { it.webSearchQueries() }.map { it.isNotEmpty() }.orElse(false)
+                    }
                 }
             }
         }
-        Answer(text.toString().trim().ifEmpty { "Sorry, I didn't get an answer. Please try again." }, usedWeb)
+        Answer(text.toString().trim(), usedWeb)
     }
 }

@@ -7,7 +7,7 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
-import com.screentalk.RecognizerPicker
+import com.screentalk.voice.RecognizerPicker
 
 /**
  * Android requires an assistant app to declare a speech recognizer, and makes it the phone's
@@ -29,12 +29,20 @@ class ProxyRecognitionService : RecognitionService() {
             override fun onReadyForSpeech(params: Bundle?) = callback.readyForSpeech(params ?: Bundle())
             override fun onBeginningOfSpeech() = callback.beginningOfSpeech()
             override fun onRmsChanged(rmsdB: Float) = callback.rmsChanged(rmsdB)
-            override fun onBufferReceived(buffer: ByteArray?) { buffer?.let { callback.bufferReceived(it) } }
+            override fun onBufferReceived(buffer: ByteArray?) {
+                buffer?.let { callback.bufferReceived(it) }
+            }
             override fun onEndOfSpeech() = callback.endOfSpeech()
-            override fun onError(error: Int) { callback.error(error); releaseLater(r) }
-            override fun onResults(results: Bundle?) { callback.results(results ?: Bundle()); releaseLater(r) }
+            override fun onError(error: Int) {
+                callback.error(error)
+                releaseLater(r)
+            }
+            override fun onResults(results: Bundle?) {
+                callback.results(results ?: Bundle())
+                releaseLater(r)
+            }
             override fun onPartialResults(partialResults: Bundle?) = callback.partialResults(partialResults ?: Bundle())
-            override fun onEvent(eventType: Int, params: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         r.startListening(intent)
     }
@@ -58,7 +66,10 @@ class ProxyRecognitionService : RecognitionService() {
     }
 
     private fun release() {
-        inner?.let { it.cancel(); it.destroy() }
+        inner?.let {
+            it.cancel()
+            it.destroy()
+        }
         inner = null
     }
 }

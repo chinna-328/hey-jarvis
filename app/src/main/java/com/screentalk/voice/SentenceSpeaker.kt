@@ -23,7 +23,10 @@ class SentenceSpeaker(private val speak: (String) -> Unit) {
             val end = boundary(full, done, limit) ?: if (final) limit else return
             val sentence = AnswerText.clean(full.substring(done, end))
             done = end
-            if (sentence.any { it.isLetterOrDigit() }) { speak(sentence); spokeAnything = true }
+            if (sentence.any { it.isLetterOrDigit() }) {
+                speak(sentence)
+                spokeAnything = true
+            }
         }
     }
 

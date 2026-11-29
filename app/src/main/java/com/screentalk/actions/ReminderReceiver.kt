@@ -15,18 +15,20 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val text = intent.getStringExtra(EXTRA_TEXT) ?: return
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH))
-        val open = PendingIntent.getActivity(context, 3, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_HIGH)
+        )
+        val open = PendingIntent.getActivity(context, REQ_OPEN, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(
-            intent.getIntExtra(EXTRA_ID, 100),
+            intent.getIntExtra(EXTRA_ID, DEFAULT_ID),
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_mic)
-                .setContentTitle("Reminder")
+                .setContentTitle(context.getString(R.string.reminder_title))
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
-                .build(),
+                .build()
         )
     }
 
@@ -34,5 +36,7 @@ class ReminderReceiver : BroadcastReceiver() {
         const val EXTRA_TEXT = "text"
         const val EXTRA_ID = "id"
         private const val CHANNEL = "reminders"
+        private const val REQ_OPEN = 3
+        private const val DEFAULT_ID = 100
     }
 }

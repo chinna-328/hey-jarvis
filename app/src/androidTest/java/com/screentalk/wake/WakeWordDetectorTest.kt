@@ -5,17 +5,17 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.AfterClass
-import org.junit.Assert.assertTrue
-import org.junit.BeforeClass
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.junit.AfterClass
+import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /** Feeds text-to-speech audio through the detector: "Hey Jarvis" must fire, other phrases must not. */
 @RunWith(AndroidJUnit4::class)
@@ -101,6 +101,7 @@ class WakeWordDetectorTest {
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) = done.countDown()
+
             @Deprecated("Deprecated in Java")
             override fun onError(id: String?) = done.countDown()
         })
@@ -152,7 +153,10 @@ class WakeWordDetectorTest {
             val ready = CountDownLatch(1)
             var ok = false
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                tts = TextToSpeech(ctx) { ok = it == TextToSpeech.SUCCESS; ready.countDown() }
+                tts = TextToSpeech(ctx) {
+                    ok = it == TextToSpeech.SUCCESS
+                    ready.countDown()
+                }
             }
             assertTrue(ready.await(30, TimeUnit.SECONDS) && ok)
             tts.language = Locale.US

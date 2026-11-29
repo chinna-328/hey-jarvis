@@ -13,9 +13,9 @@ class EndpointerTest {
         val e = Endpointer(silence, 0)
         e.onSpeech(500)
         e.onPartial("what is", 900)
-        e.onFinal("what is", 1_500)          // recognizer session ended after a short pause
+        e.onFinal("what is", 1_500) // recognizer session ended after a short pause
         assertFalse(e.shouldFinish(1_500 + 2_000))
-        e.onPartial("the weather", 4_000)     // user continues after 2.5 s
+        e.onPartial("the weather", 4_000) // user continues after 2.5 s
         e.onFinal("the weather in Delhi", 5_000)
         assertFalse(e.shouldFinish(5_000 + 2_999))
         assertTrue(e.shouldFinish(5_000 + 3_000))
@@ -36,7 +36,7 @@ class EndpointerTest {
         val e = Endpointer(silence, 10_000)
         e.onFinal(null, 12_000)
         e.onFinal("  ", 13_000)
-        assertFalse(e.shouldFinish(13_500))   // 3.5 s of nothing: still waiting for you to start
+        assertFalse(e.shouldFinish(13_500)) // 3.5 s of nothing: still waiting for you to start
         assertFalse(e.shouldFinish(14_999))
         assertTrue(e.shouldFinish(15_000))
         assertFalse(e.heardSpeech)
@@ -46,7 +46,7 @@ class EndpointerTest {
     @Test
     fun onceSpeakingTheShorterSilenceApplies() {
         val e = Endpointer(silence, 0)
-        e.onPartial("hi", 4_000)              // starts talking late, inside the 5 s grace
+        e.onPartial("hi", 4_000) // starts talking late, inside the 5 s grace
         assertFalse(e.shouldFinish(6_999))
         assertTrue(e.shouldFinish(7_000))
     }
@@ -55,7 +55,7 @@ class EndpointerTest {
     fun repeatedIdenticalPartialDoesNotExtendSilence() {
         val e = Endpointer(silence, 0)
         e.onPartial("hello", 1_000)
-        e.onPartial("hello", 3_500)  // same text re-sent; not new speech
+        e.onPartial("hello", 3_500) // same text re-sent; not new speech
         assertTrue(e.shouldFinish(4_000))
     }
 }

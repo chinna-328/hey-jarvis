@@ -1,10 +1,10 @@
 package com.screentalk.wake
 
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
-import java.io.File
 
 /**
  * Custom wake phrase ("hey friday", "computer"…) using offline Vosk speech recognition limited to
@@ -21,7 +21,10 @@ class VoskPhraseDetector(modelDir: File, phrase: String) : WakeDetector {
         val done = rec.acceptWaveForm(chunk, chunk.size)
         if (!done) return false
         val text = JSONObject(rec.result).optString("text")
-        if (muted > 0) { muted--; return false }
+        if (muted > 0) {
+            muted--
+            return false
+        }
         return " $text ".contains(" $words ")
     }
 
