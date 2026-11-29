@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jarvis</string>
+    <string name="a11y_label">Jarvis screen reader</string>
+    <string name="a11y_summary">Floating mic: ask questions about what\'s on your screen.</string>
+    <string name="a11y_description">Jarvis reads the text and a screenshot of the current screen only when you tap its floating mic button, and sends it with your question to the AI provider you chose (Gemini or Claude) to answer. Nothing is read or sent at any other time.</string>
+</resources>
