@@ -96,6 +96,7 @@ class SettingsViewModel(
         rate = settings.speechRate,
         pitch = settings.speechPitch,
         memoryEnabled = settings.memoryEnabled,
+        summarizeLongChats = settings.summarizeLongChats,
         memory = memory.facts.value,
         permissions = permissions()
     )
@@ -293,6 +294,8 @@ class SettingsViewModel(
     }
 
     fun setMemoryEnabled(on: Boolean) = toggle(on, { settings.memoryEnabled = it }) { copy(memoryEnabled = it) }
+
+    fun setSummarizeLongChats(on: Boolean) = toggle(on, { settings.summarizeLongChats = it }) { copy(summarizeLongChats = it) }
 
     private inline fun toggle(on: Boolean, save: (Boolean) -> Unit, crossinline change: SettingsUiState.(Boolean) -> SettingsUiState) {
         save(on)

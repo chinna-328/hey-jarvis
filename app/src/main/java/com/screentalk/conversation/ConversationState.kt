@@ -50,6 +50,9 @@ class ConversationState {
     var appName by mutableStateOf<String?>(null)
     var thumbnail by mutableStateOf<ImageBitmap?>(null)
 
+    /** How many of the first messages are folded into a summary (the chat marks where that ends). */
+    var foldedCount by mutableIntStateOf(0)
+
     /** One-line hint or error under the input. */
     var hint by mutableStateOf("")
 

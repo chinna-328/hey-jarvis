@@ -53,6 +53,7 @@ data class SettingsUiState(
     val rate: Float = 1f,
     val pitch: Float = 1f,
     val memoryEnabled: Boolean = true,
+    val summarizeLongChats: Boolean = true,
     val memory: List<String> = emptyList(),
     val permissions: PermissionStatus = PermissionStatus()
 )

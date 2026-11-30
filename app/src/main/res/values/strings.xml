@@ -439,7 +439,7 @@
     <string name="kw_automation">automation calls texts sms messages reply modes busy driving meeting sleep routines car calendar activity cancel</string>
     <string name="kw_voice">voice language speak speed pitch read aloud answers interrupt silence keep listening card hindi telugu</string>
     <string name="kw_wake">wake word hey jarvis sensitivity tune listen hands free custom</string>
-    <string name="kw_memory">memory remember facts forget</string>
+    <string name="kw_memory">memory remember facts forget summarize long chats context</string>
     <string name="kw_permissions">permissions microphone mic screen access accessibility contacts notifications assistant</string>
     <string name="kw_privacy">privacy security lock fingerprint face pin private apps banking hidden otp auto delete</string>
     <string name="kw_data">data storage history clear delete chats</string>
@@ -484,4 +484,7 @@
     <string name="seconds_short">%d s</string>
     <string name="times">%.1f×</string>
     <string name="decimal">%.1f</string>
+    <string name="chat_folded">Earlier messages summarized to save space</string>
+    <string name="summarize_chats">Summarize long chats</string>
+    <string name="summarize_chats_detail">When a chat gets long, older messages are sent to the AI as a short summary. You still see every message.</string>
 </resources>

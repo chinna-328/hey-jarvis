@@ -89,6 +89,11 @@ class SettingsRepository(
         get() = prefs.getBoolean(KEY_FAST, true)
         set(value) = prefs.edit { putBoolean(KEY_FAST, value) }
 
+    /** Fold the older part of long chats into a summary (like ChatGPT's context window). */
+    var summarizeLongChats: Boolean
+        get() = prefs.getBoolean(KEY_SUMMARIZE_CHATS, true)
+        set(value) = prefs.edit { putBoolean(KEY_SUMMARIZE_CHATS, value) }
+
     /** Allow the offline model download on mobile data (else Wi-Fi only). */
     var modelOnMobileData: Boolean
         get() = prefs.getBoolean(KEY_MODEL_MOBILE, false)
@@ -268,6 +273,7 @@ class SettingsRepository(
         private const val KEY_SMART_ENDPOINT = "smart_endpoint"
         private const val KEY_FAST = "fast_replies"
         private const val KEY_MODEL_MOBILE = "model_mobile_data"
+        private const val KEY_SUMMARIZE_CHATS = "summarize_long_chats"
         private const val KEY_USER_NAME = "user_name"
         private const val MAX_NAME = 60
         private const val KEY_CONFIRM = "confirm_mode"

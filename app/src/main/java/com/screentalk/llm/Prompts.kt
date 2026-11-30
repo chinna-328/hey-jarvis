@@ -45,7 +45,7 @@ object Prompts {
     """.trimIndent()
 
     /** The full system prompt: base rules, phone actions, and what Jarvis remembers. */
-    fun system(memory: List<String> = emptyList(), languageName: String? = null): String = buildString {
+    fun system(memory: List<String> = emptyList(), languageName: String? = null, earlier: String? = null): String = buildString {
         append(BASE).append("\n\n").append(ACTIONS)
         if (languageName !=
             null
@@ -55,6 +55,10 @@ object Prompts {
         if (memory.isNotEmpty()) {
             append("\n\nThings the user asked you to remember about them (use when relevant):\n")
             memory.forEach { append("- ").append(it).append('\n') }
+        }
+        if (!earlier.isNullOrBlank()) {
+            append("\n\nSummary of the earlier part of this conversation (the older messages themselves aren't repeated):\n")
+            append(earlier)
         }
     }
 

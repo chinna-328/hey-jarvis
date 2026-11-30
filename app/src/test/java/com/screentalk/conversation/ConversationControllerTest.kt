@@ -47,6 +47,7 @@ class ConversationControllerTest {
     private var routine: com.screentalk.automation.Routine? = null
     private var localReply: String? = null
     private lateinit var chats: ChatRepository
+    private var budget = com.screentalk.llm.ContextBudget()
 
     private fun TestScope.controller(): ConversationController {
         chats = ChatRepository(tmp.newFolder("chats"), TestFiles)
@@ -70,9 +71,65 @@ class ConversationControllerTest {
 
                     override fun appExists(name: String) = false
                 }
-            )
+            ),
+            budget = budget
         )
         return ConversationController(ConversationState(), speech, this, deps).also { it.startBlank() }
+    }
+
+    @Test
+    fun longChatFoldsOlderMessagesIntoASummary() = runTest {
+        budget = com.screentalk.llm.ContextBudget(historyTokens = 150, keepRecentExchanges = 1)
+        val p = FoldingProvider()
+        provider = p
+        val c = controller()
+        repeat(3) { i ->
+            c.send("Question $i " + "q".repeat(FoldingProvider.TEXT))
+            advanceUntilIdle()
+        }
+        assertTrue(p.summaries >= 1)
+        assertTrue(c.state.foldedCount > 0)
+        assertEquals(6, c.state.messages.size) // the user still sees everything
+        val saved = chats.load(c.chatId!!)!!
+        assertEquals(c.state.foldedCount, saved.digest!!.messages)
+
+        c.send("Last question")
+        advanceUntilIdle()
+        assertTrue(p.systems.last().contains(saved.digest!!.summary))
+        // Only the messages after the fold are sent as turns.
+        assertEquals(saved.messages.size - saved.digest!!.messages, p.histories.last().size)
+    }
+
+    @Test
+    fun resumedChatSendsTheSummaryNotTheFoldedMessages() = runTest {
+        val p = FoldingProvider()
+        provider = p
+        val c = controller()
+        val msgs = (0 until 4).map { i -> com.screentalk.data.chat.StoredMessage(i % 2 == 0, "m$i", false, false, i.toLong()) }
+        c.resume(
+            com.screentalk.data.chat.Chat("x", "t", null, 0, 0, msgs, digest = com.screentalk.data.chat.ChatDigest("Old stuff", 2))
+        )
+        assertEquals(2, c.state.foldedCount)
+        c.send("Tell me more about that")
+        advanceUntilIdle()
+        assertEquals(listOf("m2", "m3"), p.histories.last().map { it.text })
+        assertTrue(p.systems.last().contains("Old stuff"))
+        assertEquals(com.screentalk.data.chat.ChatDigest("Old stuff", 2), chats.load("x")!!.digest)
+    }
+
+    @Test
+    fun foldingCanBeTurnedOff() = runTest {
+        budget = com.screentalk.llm.ContextBudget(historyTokens = 50, keepRecentExchanges = 1)
+        settings.summarizeLongChats = false
+        val p = FoldingProvider()
+        provider = p
+        val c = controller()
+        repeat(3) {
+            c.send("Question " + "q".repeat(FoldingProvider.TEXT))
+            advanceUntilIdle()
+        }
+        assertEquals(0, p.summaries)
+        assertEquals(0, c.state.foldedCount)
     }
 
     @Test
@@ -299,6 +356,32 @@ class ConversationControllerTest {
 
         assertEquals(listOf("Capital of France?", "Paris."), second.lastHistory.map { it.text })
         assertEquals(4, chats.load(c.chatId!!)!!.messages.size)
+    }
+}
+
+/** Answers questions with "Answer N" and summary requests with "Summary N". */
+private class FoldingProvider : LlmProvider {
+    val histories = mutableListOf<List<Turn>>()
+    val systems = mutableListOf<String>()
+    var answers = 0
+    var summaries = 0
+
+    override suspend fun stream(
+        screen: ScreenSnapshot,
+        history: List<Turn>,
+        question: String,
+        photo: ByteArray?,
+        ctx: RequestContext,
+        onText: (String) -> Unit
+    ): Answer {
+        if (ctx.system == com.screentalk.llm.HistoryCompactor.PROMPT) return Answer("Summary ${++summaries}")
+        histories += history
+        systems += ctx.system
+        return Answer("Answer ${++answers} " + "z".repeat(TEXT))
+    }
+
+    companion object {
+        const val TEXT = 200
     }
 }
 

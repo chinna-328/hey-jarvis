@@ -11,14 +11,18 @@ import com.screentalk.actions.PhoneAction
 import com.screentalk.actions.needsConfirm
 import com.screentalk.automation.Routine
 import com.screentalk.automation.RoutineSource
+import com.screentalk.core.AppLog
 import com.screentalk.core.StringResolver
 import com.screentalk.data.chat.Chat
+import com.screentalk.data.chat.ChatDigest
 import com.screentalk.data.chat.ChatRepository
 import com.screentalk.data.chat.StoredMessage
 import com.screentalk.data.memory.MemoryRepository
 import com.screentalk.data.settings.SettingsRepository
 import com.screentalk.llm.Answer
 import com.screentalk.llm.AnswerText
+import com.screentalk.llm.ContextBudget
+import com.screentalk.llm.HistoryCompactor
 import com.screentalk.llm.LlmProvider
 import com.screentalk.llm.LocalIntent
 import com.screentalk.llm.Prompts
@@ -26,6 +30,7 @@ import com.screentalk.llm.ProviderSource
 import com.screentalk.llm.RequestContext
 import com.screentalk.llm.Role
 import com.screentalk.llm.ScreenSnapshot
+import com.screentalk.llm.TokenEstimate
 import com.screentalk.llm.Turn
 import com.screentalk.llm.friendlyError
 import com.screentalk.voice.ListenCallbacks
@@ -51,7 +56,9 @@ class ConversationDeps(
     val images: ImageDecoder = AndroidImageDecoder,
     val routines: RoutineSource = RoutineSource { null },
     /** The offline model that turns free-form commands into actions; null when it isn't installed. */
-    val localIntent: LocalIntent? = null
+    val localIntent: LocalIntent? = null,
+    /** How much history goes with each question before older messages are summarized. */
+    val budget: ContextBudget = ContextBudget()
 )
 
 /**
@@ -85,6 +92,12 @@ class ConversationController(
     var chatId: String? = null
         private set
     private var chatCreated = 0L
+
+    /** Carried through saves: the chat's folder, its recording, and the summary of older messages. */
+    private var folderId: String? = null
+    private var recordingId: String? = null
+    private var digest: ChatDigest? = null
+    private var compactJob: Job? = null
 
     /** Called on the main thread whenever the conversation changes phase. */
     var onPhaseChange: ((Phase) -> Unit)? = null
@@ -130,10 +143,15 @@ class ConversationController(
         reset(ScreenSnapshot(chat.app.orEmpty(), "", null))
         chatId = chat.id
         chatCreated = chat.created
+        folderId = chat.folderId
+        recordingId = chat.recordingId
+        digest = chat.digest?.takeIf { it.messages in 1..chat.messages.size }
+        state.foldedCount = digest?.messages ?: 0
         state.appName = chat.app
+        val photos = mutableMapOf<String, ByteArray>()
         chat.messages.forEach { m ->
             val text = if (m.fromUser || m.isError) m.text else AnswerText.clean(m.text).ifBlank { m.text }
-            val bytes = m.image?.let(deps.chats::loadImage)
+            val bytes = m.image?.let { name -> deps.chats.loadImage(name)?.also { photos[name] = it } }
             state.add(
                 UiMessage(
                     fromUser = m.fromUser,
@@ -146,10 +164,8 @@ class ConversationController(
                     notes = m.notes
                 )
             )
-            if (!m.isError) turns += Turn(if (m.fromUser) Role.USER else Role.ASSISTANT, text, listOfNotNull(bytes))
         }
-        // A trailing user turn without an answer would break turn alternation.
-        if (turns.lastOrNull()?.role == Role.USER) turns.removeAt(turns.lastIndex)
+        turns += ChatTurns.from(chat.messages.drop(state.foldedCount), photos::get)
         setPhase(Phase.IDLE)
     }
 
@@ -210,6 +226,12 @@ class ConversationController(
         snapshot = screen
         pendingScreen = null
         chatId = null
+        folderId = null
+        recordingId = null
+        digest = null
+        compactJob?.cancel()
+        compactJob = null
+        state.foldedCount = 0
         turns.clear()
         state.messages.clear()
         clearPhoto()
@@ -333,10 +355,15 @@ class ConversationController(
     private fun askAi(screen: ScreenSnapshot, question: String, photo: ByteArray?, provider: LlmProvider) {
         setPhase(Phase.THINKING)
         val reply = StreamingReply(question, photo)
-        val history = turns.toList()
         val context = RequestContext(
-            Prompts.system(if (settings.memoryEnabled) deps.memory.facts.value else emptyList(), settings.languageName())
+            Prompts.system(
+                memory = if (settings.memoryEnabled) deps.memory.facts.value else emptyList(),
+                languageName = settings.languageName(),
+                earlier = digest?.summary
+            )
         )
+        // Normally older messages are already summarized; this only bites when that couldn't happen.
+        val history = deps.budget.hardTrim(turns.toList(), reserved = TokenEstimate.of(context.system) + TokenEstimate.of(question))
         job?.cancel()
         val pending = pendingScreen
         job = scope.launch {
@@ -407,6 +434,7 @@ class ConversationController(
         turns += Turn(Role.USER, question)
         turns += Turn(Role.ASSISTANT, text)
         persist()
+        maybeCompact()
         state.speaking = text
         if (settings.speakAnswers && results.isNotEmpty()) {
             setPhase(Phase.SPEAKING)
@@ -474,6 +502,7 @@ class ConversationController(
             turns += Turn(Role.USER, question, listOfNotNull(photo))
             turns += Turn(Role.ASSISTANT, text)
             persist()
+            maybeCompact()
             if (speakOn) {
                 speaker.finish(if (answer.refused) text else answer.text)
                 if (!speaker.spokeAnything && answer.text.isBlank()) speech.speakQueued(text)
@@ -505,6 +534,51 @@ class ConversationController(
         }
     }
 
+    /**
+     * Once the chat outgrows [ContextBudget.historyTokens], the older messages are summarized in the
+     * background and the summary goes with later questions in their place ([HistoryCompactor]).
+     */
+    private fun maybeCompact() {
+        if (!settings.summarizeLongChats || compactJob?.isActive == true) return
+        val id = chatId ?: return
+        val provider = deps.providers.current() ?: return
+        val saved = savedMessages()
+        val previous = digest
+        val from = previous?.messages ?: 0
+        val items = saved.map {
+            ContextBudget.Item(
+                it.fromUser,
+                TokenEstimate.of(it.text) + if (it.image != null) TokenEstimate.IMAGE_TOKENS else 0
+            )
+        }
+        val cut = deps.budget.foldPoint(items, from, previous?.summary?.let(TokenEstimate::of) ?: 0) ?: return
+        compactJob = scope.launch {
+            val summary = try {
+                HistoryCompactor.fold(provider, previous?.summary, saved.subList(from, cut))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                AppLog.w("Couldn't summarize older messages; trying again after the next reply", e)
+                null
+            } ?: return@launch
+            deps.mainThread.post { applyFold(id, previous, ChatDigest(summary, cut)) }
+        }
+    }
+
+    /** Uses the new summary, unless the chat changed meanwhile; the history is rebuilt from the rest. */
+    private fun applyFold(id: String, previous: ChatDigest?, next: ChatDigest) {
+        if (chatId != id || digest != previous) return
+        digest = next
+        state.foldedCount = next.messages
+        turns.clear()
+        turns += ChatTurns.from(savedMessages().drop(next.messages), deps.chats::loadImage)
+        persist()
+    }
+
+    private fun savedMessages() = state.messages.filterNot { it.streaming }.map {
+        StoredMessage(it.fromUser, it.text, it.usedWeb, it.isError, it.at, it.imageFile, it.notes)
+    }
+
     /** Save the conversation to history (after every message). Nothing is saved until the user asks something. */
     private fun persist() {
         val first = state.messages.firstOrNull { it.fromUser } ?: return
@@ -520,9 +594,10 @@ class ConversationController(
                 app = snapshot?.appName?.takeIf { it.isNotBlank() },
                 created = chatCreated,
                 updated = now,
-                messages = state.messages.filterNot { it.streaming }.map {
-                    StoredMessage(it.fromUser, it.text, it.usedWeb, it.isError, it.at, it.imageFile, it.notes)
-                }
+                messages = savedMessages(),
+                folderId = folderId,
+                recordingId = recordingId,
+                digest = digest
             )
         )
     }

@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.screentalk.R
 import com.screentalk.conversation.ConversationState
@@ -83,12 +84,27 @@ fun MessageList(state: ConversationState, modifier: Modifier = Modifier, onReadA
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(state.messages, key = { it.id }) { m ->
-            if (m.fromUser) UserBubble(m.text, image = m.image) else AssistantBubble(m, onReadAloud)
+        itemsIndexed(state.messages, key = { _, m -> m.id }) { i, m ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (i > 0 && i == state.foldedCount) FoldedMarker()
+                if (m.fromUser) UserBubble(m.text, image = m.image) else AssistantBubble(m, onReadAloud)
+            }
         }
         if (live) item("live") { UserBubble(state.transcript, live = true) }
         if (thinking) item("thinking") { TypingDots() }
     }
+}
+
+/** Marks where the summarized part of a long chat ends (older messages go to the AI as a summary). */
+@Composable
+private fun FoldedMarker() {
+    Text(
+        stringResource(R.string.chat_folded),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        textAlign = TextAlign.Center
+    )
 }
 
 @Composable

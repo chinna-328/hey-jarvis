@@ -12,6 +12,11 @@ internal object ChatJson {
         .put("created", c.created)
         .put("updated", c.updated)
         .put("messages", JSONArray().apply { c.messages.forEach { put(message(it)) } })
+        .apply {
+            c.folderId?.let { put("folder", it) }
+            c.recordingId?.let { put("recording", it) }
+            c.digest?.let { put("digest", JSONObject().put("summary", it.summary).put("messages", it.messages)) }
+        }
         .toString()
 
     private fun message(m: StoredMessage) = JSONObject()
@@ -47,7 +52,12 @@ internal object ChatJson {
             app = if (o.isNull("app")) null else o.optString("app"),
             created = o.getLong("created"),
             updated = o.getLong("updated"),
-            messages = messages
+            messages = messages,
+            folderId = o.optStringOrNull("folder"),
+            recordingId = o.optStringOrNull("recording"),
+            digest = o.optJSONObject("digest")?.let { d -> ChatDigest(d.getString("summary"), d.getInt("messages")) }
         )
     }
+
+    private fun JSONObject.optStringOrNull(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null
 }

@@ -35,6 +35,12 @@ internal fun MemorySection(state: SettingsUiState, vm: SettingsViewModel) {
         state.memoryEnabled,
         vm::setMemoryEnabled
     )
+    SwitchRow(
+        stringResource(R.string.summarize_chats),
+        stringResource(R.string.summarize_chats_detail),
+        state.summarizeLongChats,
+        vm::setSummarizeLongChats
+    )
     if (state.memory.isEmpty()) {
         Note(stringResource(R.string.memory_empty))
     } else {

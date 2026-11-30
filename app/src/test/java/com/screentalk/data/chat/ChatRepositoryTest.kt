@@ -53,6 +53,26 @@ class ChatRepositoryTest {
     }
 
     @Test
+    fun folderRecordingAndDigestRoundTrip() {
+        val repo = ChatRepository(tmp.root, TestFiles)
+        val filed = a.copy(folderId = "f1", recordingId = "r1", digest = ChatDigest("They planned a trip.", 2))
+        repo.save(filed)
+        assertEquals(filed, repo.load("a"))
+        assertEquals("f1", repo.chats.value.single().folderId)
+        assertEquals("r1", repo.chats.value.single().recordingId)
+    }
+
+    @Test
+    fun chatsSavedBeforeFoldersReadWithoutThem() {
+        val old = """{"id":"o","title":"t","app":null,"created":1,"updated":2,
+            "messages":[{"user":true,"text":"hi","web":false,"error":false,"at":1}]}"""
+        val chat = ChatJson.read(old)
+        assertNull(chat.folderId)
+        assertNull(chat.recordingId)
+        assertNull(chat.digest)
+    }
+
+    @Test
     fun chatsFromOlderVersionsAreEncryptedOnLoad() {
         tmp.root.resolve("a.json").writeText(ChatJson.write(a)) // plain JSON, as v1.4 saved it
         tmp.newFolder("img").resolve("p.jpg").writeBytes(byteArrayOf(1, 2, 3))

@@ -127,7 +127,9 @@ class ChatRepository(private val dir: File, private val files: EncryptedFiles) {
         title = c.title,
         app = c.app,
         updated = c.updated,
-        preview = c.messages.lastOrNull { !it.fromUser }?.text ?: c.messages.lastOrNull()?.text.orEmpty()
+        preview = c.messages.lastOrNull { !it.fromUser }?.text ?: c.messages.lastOrNull()?.text.orEmpty(),
+        folderId = c.folderId,
+        recordingId = c.recordingId
     )
 
     companion object {
