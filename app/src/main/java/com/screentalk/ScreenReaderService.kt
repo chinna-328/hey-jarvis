@@ -5,6 +5,8 @@ import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.view.accessibility.AccessibilityEvent
+import com.screentalk.R
+import com.screentalk.calls.CallWords
 import com.screentalk.capture.ScreenCapture
 import com.screentalk.conversation.ConversationController
 import com.screentalk.conversation.ConversationDeps
@@ -19,6 +21,7 @@ import com.screentalk.ui.overlay.FloatingButton
 import com.screentalk.ui.overlay.SheetActions
 import com.screentalk.ui.overlay.VoiceCard
 import com.screentalk.ui.photo.PhotoPickerActivity
+import com.screentalk.voice.ListenCallbacks
 import com.screentalk.voice.VoiceIO
 import com.screentalk.wake.WakeWordService
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +77,31 @@ class ScreenReaderService : AccessibilityService() {
 
     /** The wake word was heard: read the screen, chime, and talk by voice. */
     fun onWakeWord() = startVoice(fromWake = true)
+
+    /**
+     * Someone is calling: say who, then listen briefly for "answer", "reject" or "I'm busy"
+     * ([com.screentalk.calls.CallWords]). Skipped while a conversation is going on.
+     */
+    fun announceCall(caller: String) {
+        if (state.phase != Phase.IDLE || capturing) return
+        WakeWordService.hold(WakeWordService.HOLD_CALL, true)
+        var done = false
+        val finish = { heard: String? ->
+            if (!done) {
+                done = true
+                WakeWordService.hold(WakeWordService.HOLD_CALL, false)
+                heard?.let(CallWords::parse)?.let(appContainer.calls::onAnswer)
+            }
+        }
+        voice.speak(getString(R.string.call_announce, caller)) {
+            voice.listenUntilSilence(CALL_SILENCE_MS, ListenCallbacks(onDone = { finish(it) }, onError = { finish(null) }))
+            scope.launch {
+                delay(CALL_LISTEN_MS)
+                voice.finishListening()
+                finish(null)
+            }
+        }
+    }
 
     /** Hide the button (and close our windows) while the assistant session is showing. */
     fun setSuppressed(on: Boolean) {
@@ -299,5 +327,7 @@ class ScreenReaderService : AccessibilityService() {
         private const val CHIME_RELEASE_MS = 400L
         private const val CARD_LINGER_MS = 2_500L
         private const val CARD_EXIT_MS = 320L
+        private const val CALL_SILENCE_MS = 1_000L
+        private const val CALL_LISTEN_MS = 6_000L
     }
 }

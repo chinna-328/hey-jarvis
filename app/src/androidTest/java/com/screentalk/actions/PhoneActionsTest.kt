@@ -1,5 +1,6 @@
 package com.screentalk.actions
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
@@ -7,10 +8,15 @@ import android.text.format.DateFormat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.screentalk.R
+import com.screentalk.appContainer
 import com.screentalk.core.AndroidStrings
 import com.screentalk.core.crypto.EncryptedFiles
 import com.screentalk.core.crypto.KeystoreDataCipher
+import com.screentalk.data.activity.ActivityLog
 import com.screentalk.data.memory.MemoryRepository
+import com.screentalk.data.settings.ConfirmMode
+import com.screentalk.data.settings.SettingsRepository
+import com.screentalk.notify.MessageInbox
 import java.io.File
 import java.util.Calendar
 import org.junit.Assert.assertEquals
@@ -33,10 +39,20 @@ class PhoneActionsTest {
         assertNotNull(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:123")).resolveActivity(pm))
     }
 
+    /** PhoneActions with test storage; calls and texts only open the dialer / message screen. */
+    private fun actions(memory: MemoryRepository): PhoneActions {
+        val c = ctx.appContainer
+        val settings = SettingsRepository(ctx.getSharedPreferences("test-settings", Context.MODE_PRIVATE)).apply {
+            confirmMode = ConfirmMode.SCREEN
+        }
+        val log = ActivityLog(File(ctx.cacheDir, "test-activity.json").apply { delete() }, EncryptedFiles(KeystoreDataCipher))
+        return PhoneActions(ctx, ActionDeps(memory, AndroidStrings(ctx), settings, log, MessageInbox(), c.modes, c.calls) { false })
+    }
+
     @Test
     fun runsActions() {
         val memory = MemoryRepository(File(ctx.cacheDir, "test-memory.json").apply { delete() }, EncryptedFiles(KeystoreDataCipher))
-        val a = PhoneActions(ctx, memory, AndroidStrings(ctx))
+        val a = actions(memory)
         val alarm = a.run(PhoneAction.SetAlarm(7, 5, "Test"))
         assertTrue(alarm.message, alarm.ok)
         assertEquals(ctx.getString(R.string.act_alarm_set, DateFormat.getTimeFormat(ctx).format(sevenOFive())), alarm.message)
@@ -52,7 +68,7 @@ class PhoneActionsTest {
     @Test
     fun remembersAndForgets() {
         val memory = MemoryRepository(File(ctx.cacheDir, "test-memory.json").apply { delete() }, EncryptedFiles(KeystoreDataCipher))
-        val a = PhoneActions(ctx, memory, AndroidStrings(ctx))
+        val a = actions(memory)
         assertTrue(a.run(PhoneAction.Remember("Likes tea")).ok)
         assertEquals(listOf("Likes tea"), memory.facts.value)
         assertTrue(a.run(PhoneAction.Forget("tea")).ok)

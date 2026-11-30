@@ -36,7 +36,51 @@ object CommandRules {
 
     private val rules: List<Rule> = with(CommandBuilders) { all() }
 
-    private fun CommandBuilders.all(): List<Rule> = mediaRules() + contactRules() + timeRules() + controlRules()
+    private fun CommandBuilders.all(): List<Rule> = messageAndModeRules() + mediaRules() + contactRules() + timeRules() + controlRules()
+
+    private fun CommandBuilders.messageAndModeRules(): List<Rule> = listOf(
+        // ---- read and reply to messages
+        Rule(
+            """(?:read|check|show)(?:\s+me)?\s+(?:my\s+)?(?:new\s+|unread\s+|latest\s+)?""" +
+                """(?<app>whatsapp|telegram|instagram|sms|text)?\s*messages""" +
+                """(?:\s+from\s+(?<who>.+))?"""
+        ) { one(PhoneAction.ReadMessages(appName(it.g("app")), it.g("who"))) },
+        Rule(
+            """(?:any|do i have any)\s+(?:new\s+)?messages|""" +
+                """(?:messages|msg)\s+(?:padho|sunao|padh ke sunao|chaduvu|chadivi vinipinchu|vinipinchu)"""
+        ) {
+            one(PhoneAction.ReadMessages(null, null))
+        },
+        Rule("""reply(?:\s+to\s+(?<who>.+?))?\s+(?:saying|with|that|:)\s+(?<msg>.+)""") { m ->
+            m.g("msg")?.let { one(PhoneAction.Reply(m.g("who"), it)) }
+        },
+
+        // ---- modes
+        Rule(
+            """(?:i'?m|i am|main|nenu)\s+(?<mode>busy|driving|in a meeting|meeting mein|meeting lo|going to sleep|sleeping|""" +
+                """drive kar raha|drive kar rahi|""" +
+                """drive chestunna|so raha|so rahi|padukuntunna)(?:\s+(?:hoon|hu|unna|unnanu|ga unna|ga unnanu|right now|now))*"""
+        ) { mode(it.g("mode")) },
+        Rule(
+            """(?:turn on|start|enable)\s+(?<mode>busy|driving|meeting|sleep)\s+mode|""" +
+                """(?<mode2>busy|driving|meeting|sleep)\s+mode(?:\s+on)?"""
+        ) {
+            mode(it.g("mode") ?: it.g("mode2"))
+        },
+        Rule(
+            """(?:i'?m|i am|main|nenu)\s+(?:free|back|available)(?:\s+(?:now|hoon|ga unna|ga unnanu))?|""" +
+                """(?:turn off|stop|end|disable)\s+(?:the\s+)?(?:busy|driving|meeting|sleep)?\s*mode"""
+        ) { one(PhoneAction.SetMode(com.screentalk.automation.Mode.OFF)) },
+
+        // ---- ringing / ongoing calls
+        Rule("""(?:answer|pick up|accept)(?:\s+(?:the|this)\s+call)?|(?:call\s+)?(?:uthao|utha lo|ettu)""") {
+            one(PhoneAction.CallControl(PhoneAction.CallControl.Command.ANSWER))
+        },
+        Rule("""(?:reject|decline)(?:\s+(?:the|this)\s+call)?""") { one(PhoneAction.CallControl(PhoneAction.CallControl.Command.REJECT)) },
+        Rule("""hang up|end(?:\s+the)?\s+call|cut(?:\s+the)?\s+call|call\s+(?:kaato|kato|cut karo|cut cheyyi|katt karo|petteyyi)""") {
+            one(PhoneAction.CallControl(PhoneAction.CallControl.Command.END))
+        }
+    )
 
     private fun CommandBuilders.mediaRules(): List<Rule> = listOf(
         // ---- YouTube / Spotify

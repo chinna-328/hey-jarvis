@@ -125,6 +125,7 @@ class WakeWordService : Service() {
         const val HOLD_PANEL = "panel"
         const val HOLD_ASSISTANT = "assistant"
         const val HOLD_APP_CHAT = "app_chat"
+        const val HOLD_CALL = "call"
         private const val JOIN_TIMEOUT_MS = 1_500L
 
         @Volatile var instance: WakeWordService? = null

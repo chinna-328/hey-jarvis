@@ -19,11 +19,9 @@ internal class SmsSender(private val context: Context) {
             @Suppress("DEPRECATION")
             SmsManager.getDefault()
         } ?: throw IllegalArgumentException("No SMS on this device")
-        val parts = sms.divideMessage(text)
-        if (parts.size >
-            1
-        ) {
-            sms.sendMultipartTextMessage(number, null, parts, null, null)
+        val parts = SmsParts.split(text)
+        if (parts.size > 1) {
+            sms.sendMultipartTextMessage(number, null, ArrayList(parts), null, null)
         } else {
             sms.sendTextMessage(number, null, text, null, null)
         }

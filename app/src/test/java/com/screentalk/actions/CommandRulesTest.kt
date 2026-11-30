@@ -102,6 +102,24 @@ class CommandRulesTest {
     }
 
     @Test
+    fun messagesModesAndCalls() {
+        check("read my messages", PhoneAction.ReadMessages(null, null))
+        check("read my WhatsApp messages", PhoneAction.ReadMessages("WhatsApp", null))
+        check("read messages from Ravi", PhoneAction.ReadMessages(null, "Ravi"))
+        check("messages sunao", PhoneAction.ReadMessages(null, null))
+        check("reply to Ravi saying on my way", PhoneAction.Reply("Ravi", "on my way"))
+        check("I'm driving", PhoneAction.SetMode(com.screentalk.automation.Mode.DRIVING))
+        check("I am in a meeting", PhoneAction.SetMode(com.screentalk.automation.Mode.MEETING))
+        check("main busy hoon", PhoneAction.SetMode(com.screentalk.automation.Mode.BUSY))
+        check("nenu drive chestunna", PhoneAction.SetMode(com.screentalk.automation.Mode.DRIVING))
+        check("turn on sleep mode", PhoneAction.SetMode(com.screentalk.automation.Mode.SLEEP))
+        check("I'm free now", PhoneAction.SetMode(com.screentalk.automation.Mode.OFF))
+        check("answer the call", PhoneAction.CallControl(PhoneAction.CallControl.Command.ANSWER))
+        check("hang up", PhoneAction.CallControl(PhoneAction.CallControl.Command.END))
+        check("call kaato", PhoneAction.CallControl(PhoneAction.CallControl.Command.END))
+    }
+
+    @Test
     fun questionsGoToTheAi() {
         miss("what's the weather in Hyderabad")
         miss("explain this page")

@@ -3,6 +3,9 @@ package com.screentalk.data.settings
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.screentalk.automation.Audience
+import com.screentalk.automation.Mode
+import com.screentalk.automation.ModeSource
 import java.util.Locale
 
 /** Encrypts secrets (API keys) before they are stored. */
@@ -139,6 +142,47 @@ class SettingsRepository(
         get() = enumOrDefault(prefs.getString(KEY_CONFIRM, null), ConfirmMode.COUNTDOWN)
         set(value) = prefs.edit { putString(KEY_CONFIRM, value.name) }
 
+    var mode: Mode
+        get() = enumOrDefault(prefs.getString(KEY_MODE, null), Mode.OFF)
+        set(value) = prefs.edit { putString(KEY_MODE, value.name) }
+
+    var modeSource: ModeSource
+        get() = enumOrDefault(prefs.getString(KEY_MODE_SOURCE, null), ModeSource.USER)
+        set(value) = prefs.edit { putString(KEY_MODE_SOURCE, value.name) }
+
+    var autoReplyAudience: Audience
+        get() = enumOrDefault(prefs.getString(KEY_AUDIENCE, null), Audience.EVERYONE)
+        set(value) = prefs.edit { putString(KEY_AUDIENCE, value.name) }
+
+    /** Reply to messages (WhatsApp, SMS…) while a mode is on. */
+    var autoReplyMessages: Boolean
+        get() = prefs.getBoolean(KEY_REPLY_MESSAGES, true)
+        set(value) = prefs.edit { putBoolean(KEY_REPLY_MESSAGES, value) }
+
+    /** Reject calls with a text while a mode is on (needs Jarvis as the caller ID app). */
+    var autoReplyCalls: Boolean
+        get() = prefs.getBoolean(KEY_REPLY_CALLS, true)
+        set(value) = prefs.edit { putBoolean(KEY_REPLY_CALLS, value) }
+
+    /** Say who's calling and listen for "answer" / "reject" / "busy". */
+    var announceCalls: Boolean
+        get() = prefs.getBoolean(KEY_ANNOUNCE, false)
+        set(value) = prefs.edit { putBoolean(KEY_ANNOUNCE, value) }
+
+    /** Custom reply text with "{mode}"; null = the default for the phone's language. */
+    var callReply: String?
+        get() = prefs.getString(KEY_CALL_REPLY, null)?.takeIf { it.isNotBlank() }
+        set(value) = prefs.edit { putString(KEY_CALL_REPLY, value) }
+
+    var messageReply: String?
+        get() = prefs.getString(KEY_MESSAGE_REPLY, null)?.takeIf { it.isNotBlank() }
+        set(value) = prefs.edit { putString(KEY_MESSAGE_REPLY, value) }
+
+    /** Jarvis turned Do Not Disturb on for a mode, so it may turn it off again. */
+    var dndByJarvis: Boolean
+        get() = prefs.getBoolean(KEY_DND_BY_JARVIS, false)
+        set(value) = prefs.edit { putBoolean(KEY_DND_BY_JARVIS, value) }
+
     // ---- privacy
 
     /** Ask for fingerprint, face or PIN when opening the Jarvis app. */
@@ -180,6 +224,15 @@ class SettingsRepository(
         private const val KEY_PITCH = "speech_pitch"
         private const val KEY_APP_LOCK = "app_lock"
         private const val KEY_CONFIRM = "confirm_mode"
+        private const val KEY_MODE = "mode"
+        private const val KEY_DND_BY_JARVIS = "dnd_by_jarvis"
+        private const val KEY_MODE_SOURCE = "mode_source"
+        private const val KEY_AUDIENCE = "auto_reply_audience"
+        private const val KEY_REPLY_MESSAGES = "auto_reply_messages"
+        private const val KEY_REPLY_CALLS = "auto_reply_calls"
+        private const val KEY_ANNOUNCE = "announce_calls"
+        private const val KEY_CALL_REPLY = "call_reply"
+        private const val KEY_MESSAGE_REPLY = "message_reply"
         private const val KEY_PRIVATE_APPS = "private_apps"
         private const val KEY_RETENTION = "retention_days"
 

@@ -48,6 +48,12 @@ object ConfirmGate {
 
             is PhoneAction.Message -> strings.get(if (ask) R.string.ask_text else R.string.confirm_text, action.contact, action.text)
 
+            is PhoneAction.Reply -> strings.get(
+                if (ask) R.string.ask_reply else R.string.confirm_reply,
+                action.contact ?: strings.get(R.string.reply_latest),
+                action.text
+            )
+
             is PhoneAction.ScheduleMessage ->
                 strings.get(if (ask) R.string.ask_schedule else R.string.confirm_schedule, action.contact, action.text)
 

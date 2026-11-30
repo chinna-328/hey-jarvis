@@ -97,4 +97,21 @@ internal object CommandBuilders {
         if (a.split(' ').size > MAX_NAME_WORDS || a.lowercase() in NOT_NAMES) return null
         return one(PhoneAction.OpenApp(a))
     }
+
+    fun appName(raw: String?): String? = when (raw?.lowercase()) {
+        null -> null
+        "sms", "text" -> "Messages"
+        else -> raw.replaceFirstChar { it.uppercase() }
+    }
+
+    fun mode(word: String?): List<PhoneAction>? {
+        val w = word?.lowercase() ?: return null
+        val mode = when {
+            w.startsWith("driv") -> com.screentalk.automation.Mode.DRIVING
+            w.contains("meeting") -> com.screentalk.automation.Mode.MEETING
+            w.contains("sleep") || w.startsWith("so ") || w.startsWith("paduk") -> com.screentalk.automation.Mode.SLEEP
+            else -> com.screentalk.automation.Mode.BUSY
+        }
+        return one(PhoneAction.SetMode(mode))
+    }
 }

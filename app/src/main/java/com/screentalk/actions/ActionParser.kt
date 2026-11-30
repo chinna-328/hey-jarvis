@@ -47,6 +47,20 @@ sealed interface PhoneAction {
         enum class Control { BACK, HOME, RECENTS, LOCK, SCREENSHOT, NOTIFICATIONS, QUICK_SETTINGS }
     }
 
+    /** Read unread messages aloud, optionally only from one [app] or [contact]. */
+    data class ReadMessages(val app: String?, val contact: String?) : PhoneAction
+
+    /** Reply in the chat a notification came from; [contact] null = the newest message. */
+    data class Reply(val contact: String?, val text: String) : PhoneAction
+
+    /** Busy / Driving / Meeting / Sleep (auto-replies), or OFF. */
+    data class SetMode(val mode: com.screentalk.automation.Mode) : PhoneAction
+
+    /** Answer or reject a ringing call, or hang up. */
+    data class CallControl(val command: Command) : PhoneAction {
+        enum class Command { ANSWER, REJECT, END }
+    }
+
     /** Send an SMS later: in [inMinutes], or at [hour]:[minute] (today, or tomorrow if past). */
     data class ScheduleMessage(val contact: String, val text: String, val inMinutes: Int?, val hour: Int?, val minute: Int?) : PhoneAction
 }
@@ -55,6 +69,7 @@ sealed interface PhoneAction {
 val PhoneAction.needsConfirm: Boolean
     get() = this is PhoneAction.Call ||
         (this is PhoneAction.Message && app == PhoneAction.Message.SMS) ||
+        this is PhoneAction.Reply ||
         this is PhoneAction.ScheduleMessage
 
 /** Reads the `<action>{json}</action>` tags the AI adds to a reply (see [com.screentalk.llm.Prompts]). */
@@ -84,7 +99,11 @@ object ActionParser {
         "volume" to ::volume,
         "dnd" to { f -> PhoneAction.DoNotDisturb(f.bool("on", default = true)) },
         "system" to { f -> enumOf<PhoneAction.SystemControl.Control>(f.str("control"))?.let(PhoneAction::SystemControl) },
-        "schedule_message" to ::scheduleMessage
+        "schedule_message" to ::scheduleMessage,
+        "read_messages" to { f -> PhoneAction.ReadMessages(f.str("app"), f.str("contact")) },
+        "reply" to { f -> f.str("text")?.let { PhoneAction.Reply(f.str("contact"), it) } },
+        "mode" to { f -> enumOf<com.screentalk.automation.Mode>(f.str("mode"))?.let(PhoneAction::SetMode) },
+        "call_control" to { f -> enumOf<PhoneAction.CallControl.Command>(f.str("command"))?.let(PhoneAction::CallControl) }
     )
 
     /** All valid actions in [text]; malformed ones are ignored. */

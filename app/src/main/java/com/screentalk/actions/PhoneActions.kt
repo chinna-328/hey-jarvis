@@ -16,6 +16,8 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.core.net.toUri
 import com.screentalk.R
+import com.screentalk.automation.ModeRepository
+import com.screentalk.calls.CallAssistant
 import com.screentalk.core.AppLog
 import com.screentalk.core.StringResolver
 import com.screentalk.core.activitiesFor
@@ -25,7 +27,20 @@ import com.screentalk.data.activity.ActivityLog
 import com.screentalk.data.memory.MemoryRepository
 import com.screentalk.data.settings.ConfirmMode
 import com.screentalk.data.settings.SettingsRepository
+import com.screentalk.notify.MessageInbox
 import java.util.Calendar
+
+/** What [PhoneActions] works with. */
+class ActionDeps(
+    val memory: MemoryRepository,
+    val strings: StringResolver,
+    val settings: SettingsRepository,
+    val activity: ActivityLog,
+    val inbox: MessageInbox,
+    val modes: ModeRepository,
+    val calls: CallAssistant,
+    val system: SystemActions
+)
 
 /**
  * Carries out [PhoneAction]s with standard Android intents. Calls and SMS go out directly (the
@@ -33,17 +48,15 @@ import java.util.Calendar
  * permission is missing; then the dialer / message screen opens filled in for the user to tap.
  * Everything sent on the user's behalf is written to the [ActivityLog].
  */
-class PhoneActions(
-    private val context: Context,
-    private val memory: MemoryRepository,
-    private val strings: StringResolver,
-    private val settings: SettingsRepository,
-    private val activity: ActivityLog,
-    system: SystemActions
-) : ActionExecutor {
+class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecutor {
+    private val memory = deps.memory
+    private val strings = deps.strings
+    private val settings = deps.settings
+    private val activity = deps.activity
     private val contacts = Contacts(context)
     private val sms = SmsSender(context)
-    private val controls = DeviceControls(context, strings, system)
+    private val controls = DeviceControls(context, strings, deps.system)
+    private val messages = MessageActions(deps.inbox, deps.modes, deps.calls, strings, activity) { message(it) }
     private val direct get() = settings.confirmMode != ConfirmMode.SCREEN
 
     override fun run(action: PhoneAction): ActionResult = try {
@@ -59,19 +72,25 @@ class PhoneActions(
     }
 
     private fun dispatch(a: PhoneAction): ActionResult = when (a) {
-        is PhoneAction.OpenApp -> openApp(a.name)
         is PhoneAction.SetAlarm -> setAlarm(a)
         is PhoneAction.SetTimer -> setTimer(a)
         is PhoneAction.Remind -> remind(a)
         is PhoneAction.Call -> call(a.contact)
         is PhoneAction.Message -> message(a)
         is PhoneAction.Flashlight -> flashlight(a.on)
-        is PhoneAction.Navigate -> navigate(a.place)
-        is PhoneAction.Play -> play(a)
-        is PhoneAction.OpenSettings -> openSettings(a.page)
+        is PhoneAction.OpenApp, is PhoneAction.Navigate, is PhoneAction.Play, is PhoneAction.OpenSettings -> launch(a)
         is PhoneAction.Remember, is PhoneAction.Forget -> memoryAction(a)
         is PhoneAction.Media, is PhoneAction.Volume, is PhoneAction.DoNotDisturb, is PhoneAction.SystemControl -> controls.run(a)
         is PhoneAction.ScheduleMessage -> scheduleMessage(a)
+        is PhoneAction.ReadMessages, is PhoneAction.Reply, is PhoneAction.SetMode, is PhoneAction.CallControl -> messages.run(a)
+    }
+
+    private fun launch(a: PhoneAction): ActionResult = when (a) {
+        is PhoneAction.OpenApp -> openApp(a.name)
+        is PhoneAction.Navigate -> navigate(a.place)
+        is PhoneAction.Play -> play(a)
+        is PhoneAction.OpenSettings -> openSettings(a.page)
+        else -> error("Not an app launch: $a")
     }
 
     private fun memoryAction(a: PhoneAction): ActionResult = when {

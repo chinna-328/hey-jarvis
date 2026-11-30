@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,7 +93,7 @@ private fun TestAndTune(state: SettingsUiState, vm: SettingsViewModel) {
         when {
             tune.active -> {
                 Text(
-                    stringResource(R.string.wake_tune_prompt, label, WakeTuner.TRIES, tune.heard),
+                    pluralStringResource(R.plurals.wake_tune_prompt, WakeTuner.TRIES, label, WakeTuner.TRIES, tune.heard),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary
                 )

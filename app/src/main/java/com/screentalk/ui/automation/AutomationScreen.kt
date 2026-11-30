@@ -1,6 +1,7 @@
 package com.screentalk.ui.automation
 
 import android.Manifest
+import android.app.role.RoleManager
 import android.content.Intent
 import android.provider.Settings
 import android.text.format.DateUtils
@@ -33,7 +34,6 @@ import com.screentalk.R
 import com.screentalk.core.startFirstAvailable
 import com.screentalk.data.settings.ConfirmMode
 import com.screentalk.ui.settings.Note
-import com.screentalk.ui.settings.PermissionRow
 import com.screentalk.ui.settings.RadioRow
 import com.screentalk.ui.settings.SectionHeader
 
@@ -59,8 +59,19 @@ fun AutomationScreen(onBack: () -> Unit, vm: AutomationViewModel = viewModel(fac
         vm.refresh()
         onPauseOrDispose {}
     }
-    val askCallsAndSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.refresh() }
-    val requestCallsAndSms = { askCallsAndSms.launch(arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)) }
+    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.refresh() }
+    val askRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.refresh() }
+    val requestCallsAndSms = { askPermissions.launch(arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)) }
+    val req = AutomationRequests(
+        callsAndSms = requestCallsAndSms,
+        callControl = { askPermissions.launch(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CONTACTS)) },
+        notificationAccess = { context.startFirstAvailable(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+        callerId = {
+            context.getSystemService(RoleManager::class.java)?.takeIf { it.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) }
+                ?.let { askRole.launch(it.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)) }
+        },
+        dnd = { context.startFirstAvailable(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+    )
 
     Scaffold(
         topBar = {
@@ -73,8 +84,11 @@ fun AutomationScreen(onBack: () -> Unit, vm: AutomationViewModel = viewModel(fac
         }
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 32.dp)) {
+            item("mode") { ModeSection(state, vm) }
+            item("auto-reply") { AutoReplySection(state, vm, req) }
+            item("calls") { CallsSection(state, vm, req) }
             item("confirm") {
-                SectionHeader(stringResource(R.string.automation_confirm), divider = false)
+                SectionHeader(stringResource(R.string.automation_confirm))
                 ConfirmMode.entries.forEach { mode ->
                     RadioRow(
                         label = stringResource(
@@ -93,22 +107,7 @@ fun AutomationScreen(onBack: () -> Unit, vm: AutomationViewModel = viewModel(fac
                 }
                 Note(stringResource(R.string.automation_confirm_detail))
             }
-            item("permissions") {
-                SectionHeader(stringResource(R.string.automation_permissions))
-                PermissionRow(
-                    stringResource(R.string.perm_calls_sms),
-                    state.callsAllowed && state.smsAllowed,
-                    stringResource(R.string.perm_calls_sms_detail),
-                    stringResource(R.string.action_allow),
-                    requestCallsAndSms
-                )
-                PermissionRow(
-                    stringResource(R.string.perm_dnd),
-                    state.dndAccess,
-                    stringResource(R.string.perm_dnd_detail),
-                    stringResource(R.string.action_open)
-                ) { context.startFirstAvailable(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
-            }
+            item("permissions") { AutomationPermissions(state, req) }
             item("activity-header") {
                 SectionHeader(stringResource(R.string.automation_activity))
                 if (state.activity.isEmpty()) Note(stringResource(R.string.automation_activity_empty))
