@@ -31,8 +31,8 @@ class AutoReplierTest {
         now = { 0 }
     )
 
-    private fun msg(text: String, group: Boolean = false) =
-        InboxMessage("k", "com.whatsapp", "WhatsApp", "Ravi", "Ravi", text, 0, group) {
+    private fun msg(text: String, group: Boolean = false, time: Long = 10) =
+        InboxMessage("k", "com.whatsapp", "WhatsApp", "Ravi", "Ravi", text, time, group) {
             sent += it
             true
         }
@@ -43,7 +43,9 @@ class AutoReplierTest {
         r.onMessage(msg("hi"))
         assertTrue(sent.isEmpty())
 
-        modes.set(Mode.DRIVING)
+        modes.set(Mode.DRIVING, nowMs = 5)
+        r.onMessage(msg("before the mode", time = 1)) // an older notification re-posted
+        assertTrue(sent.isEmpty())
         r.onMessage(msg("hi"))
         assertEquals(listOf(FakeStrings.of(R.string.reply_message_default, FakeStrings.of(R.string.mode_words_driving))), sent)
     }
@@ -51,7 +53,7 @@ class AutoReplierTest {
     @Test
     fun customTextGroupsAndUrgentAlerts() {
         settings.messageReply = "Busy {mode}, back soon"
-        modes.set(Mode.MEETING)
+        modes.set(Mode.MEETING, nowMs = 0)
         val r = replier()
         r.onMessage(msg("hello", group = true))
         assertTrue(sent.isEmpty())

@@ -146,6 +146,11 @@ class SettingsRepository(
         get() = enumOrDefault(prefs.getString(KEY_MODE, null), Mode.OFF)
         set(value) = prefs.edit { putString(KEY_MODE, value.name) }
 
+    /** When the current mode started (ms); messages from before it get no auto-reply. */
+    var modeSince: Long
+        get() = prefs.getLong(KEY_MODE_SINCE, 0L)
+        set(value) = prefs.edit { putLong(KEY_MODE_SINCE, value) }
+
     var modeSource: ModeSource
         get() = enumOrDefault(prefs.getString(KEY_MODE_SOURCE, null), ModeSource.USER)
         set(value) = prefs.edit { putString(KEY_MODE_SOURCE, value.name) }
@@ -244,6 +249,7 @@ class SettingsRepository(
         private const val KEY_CAR_NAME = "car_device_name"
         private const val KEY_CALENDAR = "calendar_meetings"
         private const val KEY_MODE_SOURCE = "mode_source"
+        private const val KEY_MODE_SINCE = "mode_since"
         private const val KEY_AUDIENCE = "auto_reply_audience"
         private const val KEY_REPLY_MESSAGES = "auto_reply_messages"
         private const val KEY_REPLY_CALLS = "auto_reply_calls"

@@ -18,6 +18,9 @@ class ModeRepository(private val settings: SettingsRepository) {
 
     val source: ModeSource get() = settings.modeSource
 
+    /** When the current mode started (ms). */
+    val since: Long get() = settings.modeSince
+
     /** Listeners (the notification, Do Not Disturb) run after every change. */
     private val listeners = mutableListOf<(Mode) -> Unit>()
 
@@ -26,7 +29,8 @@ class ModeRepository(private val settings: SettingsRepository) {
     }
 
     @Synchronized
-    fun set(mode: Mode, source: ModeSource = ModeSource.USER) {
+    fun set(mode: Mode, source: ModeSource = ModeSource.USER, nowMs: Long = System.currentTimeMillis()) {
+        if (mode != _mode.value) settings.modeSince = nowMs
         settings.mode = mode
         settings.modeSource = source
         _mode.value = mode

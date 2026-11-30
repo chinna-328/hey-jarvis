@@ -24,7 +24,8 @@ class AutoReplier(
 ) {
     fun onMessage(m: InboxMessage) {
         val mode = modes.mode.value
-        if (mode == Mode.OFF) return
+        // Apps re-post older notifications; only messages that arrived during the mode count.
+        if (mode == Mode.OFF || m.time < modes.since) return
         if (BusyPolicy.isUrgent(m.text)) urgent.show(m.sender, m.text)
         if (!settings.autoReplyMessages) return
         val sender = Contact(id = m.packageName + "/" + m.conversation, known = !looksLikeNumber(m.sender))
