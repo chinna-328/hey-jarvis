@@ -46,7 +46,15 @@ object ConfirmGate {
         return when (action) {
             is PhoneAction.Call -> strings.get(if (ask) R.string.ask_call else R.string.confirm_call, action.contact)
 
-            is PhoneAction.Message -> strings.get(if (ask) R.string.ask_text else R.string.confirm_text, action.contact, action.text)
+            is PhoneAction.Message -> strings.get(
+                when {
+                    action.app == PhoneAction.Message.WHATSAPP -> if (ask) R.string.ask_whatsapp else R.string.confirm_whatsapp
+                    ask -> R.string.ask_text
+                    else -> R.string.confirm_text
+                },
+                action.contact,
+                action.text
+            )
 
             is PhoneAction.Reply -> strings.get(
                 if (ask) R.string.ask_reply else R.string.confirm_reply,

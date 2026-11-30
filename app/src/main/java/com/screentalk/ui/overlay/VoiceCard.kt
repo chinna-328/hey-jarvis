@@ -68,7 +68,11 @@ fun VoiceCard(state: ConversationState, onExpand: () -> Unit, onClose: () -> Uni
                 ) { Box(contentAlignment = Alignment.Center) { PhaseIcon(state.phase, iconSize = 20.dp, spinnerSize = 18.dp) } }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                    Text(phaseLabel(state.phase), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                    Text(
+                        if (state.agentStep != null) stringResource(R.string.agent_working) else phaseLabel(state.phase),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = cs.primary
+                    )
                     CardBody(state)
                     state.confirm?.let { ConfirmBar(it, onConfirm, Modifier.padding(top = 8.dp)) }
                 }
@@ -81,6 +85,10 @@ fun VoiceCard(state: ConversationState, onExpand: () -> Unit, onClose: () -> Uni
 @Composable
 private fun CardBody(state: ConversationState) {
     val cs = MaterialTheme.colorScheme
+    state.agentStep?.let { step ->
+        Text(step, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        return
+    }
     if (state.phase == Phase.SPEAKING) {
         Text(
             spokenText(state.speaking, state.spokenUntil),

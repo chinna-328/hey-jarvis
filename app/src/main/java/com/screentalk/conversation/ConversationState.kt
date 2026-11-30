@@ -54,6 +54,9 @@ class ConversationState {
     /** True while the compact voice card should be visible. */
     var hudVisible by mutableStateOf(false)
 
+    /** What the screen agent is doing right now ("Tap “Send”"), shown on the voice card. */
+    var agentStep by mutableStateOf<String?>(null)
+
     /** Set while Jarvis is about to call or text someone and can still be cancelled. */
     var confirm by mutableStateOf<ConfirmPrompt?>(null)
 

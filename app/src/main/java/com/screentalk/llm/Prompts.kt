@@ -38,6 +38,7 @@ object Prompts {
         - {"type":"mode","mode":"driving"}   (busy, driving, meeting, sleep, off: auto-replies to calls and messages)
         - {"type":"read_calendar"}   (today's events)
         - {"type":"call_control","command":"end"}   (answer, reject, end)
+        - {"type":"do_task","goal":"In WhatsApp, send 'Happy birthday' to the Family group"}   (only for multi-step tasks inside other apps that no other action covers: Jarvis taps and types for the user and asks before anything final; write the goal clearly and completely)
         - {"type":"system","control":"screenshot"}   (back, home, recents, lock, screenshot, notifications, quick_settings)
         For a call or text, say in one short sentence who you're contacting; the app itself confirms before anything is sent. Don't ask "are you sure" yourself.
         Only use an action when the user clearly wants it done. Never claim an action happened without the tag. Never put action tags inside the spoken sentence.

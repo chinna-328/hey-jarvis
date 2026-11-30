@@ -30,7 +30,8 @@ class ConfirmGateTest {
         assertTrue(PhoneAction.Call("Mom").needsConfirm)
         assertTrue(PhoneAction.Message("Mom", "hi", PhoneAction.Message.SMS).needsConfirm)
         assertTrue(PhoneAction.ScheduleMessage("Mom", "hi", 5, null, null).needsConfirm)
-        assertFalse(PhoneAction.Message("Mom", "hi", PhoneAction.Message.WHATSAPP).needsConfirm) // opens filled in; user taps Send
+        assertTrue(PhoneAction.Message("Mom", "hi", PhoneAction.Message.WHATSAPP).needsConfirm) // Send is tapped for the user
+        assertTrue(PhoneAction.Reply("Mom", "hi").needsConfirm)
         assertFalse(PhoneAction.SetAlarm(7, 0, null).needsConfirm)
     }
 }

@@ -39,6 +39,7 @@ class ActionDeps(
     val inbox: MessageInbox,
     val modes: ModeRepository,
     val calls: CallAssistant,
+    val tasks: ScreenTasks,
     val system: SystemActions
 )
 
@@ -53,10 +54,12 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
     private val strings = deps.strings
     private val settings = deps.settings
     private val activity = deps.activity
+    private val tasks = deps.tasks
     private val contacts = Contacts(context)
     private val sms = SmsSender(context)
     private val controls = DeviceControls(context, strings, deps.system)
     private val info = InfoActions(context, strings)
+    private val clocks = ClockActions(context, strings)
     private val messages = MessageActions(deps.inbox, deps.modes, deps.calls, strings, activity) { message(it) }
     private val direct get() = settings.confirmMode != ConfirmMode.SCREEN
 
@@ -73,9 +76,7 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
     }
 
     private fun dispatch(a: PhoneAction): ActionResult = when (a) {
-        is PhoneAction.SetAlarm -> setAlarm(a)
-        is PhoneAction.SetTimer -> setTimer(a)
-        is PhoneAction.Remind -> remind(a)
+        is PhoneAction.SetAlarm, is PhoneAction.SetTimer, is PhoneAction.Remind -> clocks.run(a)
         is PhoneAction.Call -> call(a.contact)
         is PhoneAction.Message -> message(a)
         is PhoneAction.Flashlight -> flashlight(a.on)
@@ -85,6 +86,7 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
         is PhoneAction.ScheduleMessage -> scheduleMessage(a)
         is PhoneAction.ReadMessages, is PhoneAction.Reply, is PhoneAction.SetMode, is PhoneAction.CallControl -> messages.run(a)
         is PhoneAction.TellTime, is PhoneAction.ReadCalendar -> info.run(a)
+        is PhoneAction.DoTask -> if (tasks.start(a.goal)) ok(R.string.act_task_started) else fail(R.string.act_task_unavailable)
     }
 
     private fun launch(a: PhoneAction): ActionResult = when (a) {
@@ -118,57 +120,6 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
         return ok(R.string.act_app_opened, app.first)
     }
 
-    private fun setAlarm(a: PhoneAction.SetAlarm): ActionResult = start(
-        Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, a.hour)
-            .putExtra(AlarmClock.EXTRA_MINUTES, a.minute)
-            .apply { a.label?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) } }
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
-        ok = strings.get(R.string.act_alarm_set, clock(a.hour, a.minute)),
-        fail = strings.get(R.string.act_no_clock)
-    )
-
-    private fun setTimer(a: PhoneAction.SetTimer): ActionResult = start(
-        Intent(AlarmClock.ACTION_SET_TIMER)
-            .putExtra(AlarmClock.EXTRA_LENGTH, a.seconds)
-            .apply { a.label?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) } }
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
-        ok = strings.get(R.string.act_timer_set, duration(a.seconds)),
-        fail = strings.get(R.string.act_no_clock)
-    )
-
-    /** In [inMinutes], or at [hour]:[minute] today (tomorrow if that's past). */
-    private fun timeFor(inMinutes: Int?, hour: Int?, minute: Int?): Long {
-        val now = System.currentTimeMillis()
-        return if (inMinutes != null) {
-            now + inMinutes * MINUTE_MS
-        } else {
-            Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, hour ?: 0)
-                set(Calendar.MINUTE, minute ?: 0)
-                set(Calendar.SECOND, 0)
-                if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
-            }.timeInMillis
-        }
-    }
-
-    private fun remind(a: PhoneAction.Remind): ActionResult {
-        val now = System.currentTimeMillis()
-        val at = timeFor(a.inMinutes, a.hour, a.minute)
-        val id = (now % Int.MAX_VALUE).toInt()
-        val pending = PendingIntent.getBroadcast(
-            context,
-            id,
-            Intent(context, ReminderReceiver::class.java)
-                .putExtra(ReminderReceiver.EXTRA_TEXT, a.text)
-                .putExtra(ReminderReceiver.EXTRA_ID, id),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-        val c = Calendar.getInstance().apply { timeInMillis = at }
-        return ok(R.string.act_reminder, clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)), a.text)
-    }
-
     private fun call(contact: String): ActionResult {
         val (name, number) = contacts.lookup(contact) ?: return contactProblem(contact)
         val tel = ("tel:" + Uri.encode(number)).toUri()
@@ -184,7 +135,7 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
     private fun scheduleMessage(a: PhoneAction.ScheduleMessage): ActionResult {
         val (name, number) = contacts.lookup(a.contact) ?: return contactProblem(a.contact)
         if (!sms.allowed) return fail(R.string.act_need_sms)
-        val at = timeFor(a.inMinutes, a.hour, a.minute)
+        val at = clocks.timeFor(a.inMinutes, a.hour, a.minute)
         val id = (at % Int.MAX_VALUE).toInt()
         val pending = PendingIntent.getBroadcast(
             context,
@@ -199,9 +150,9 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
         val c = Calendar.getInstance().apply { timeInMillis = at }
         activity.add(
             ActivityEntry.Kind.MESSAGE,
-            strings.get(R.string.log_scheduled, name, clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))
+            strings.get(R.string.log_scheduled, name, clocks.clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))
         )
-        return ok(R.string.act_scheduled, name, clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))
+        return ok(R.string.act_scheduled, name, clocks.clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))
     }
 
     private fun message(a: PhoneAction.Message): ActionResult {
@@ -209,11 +160,15 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
         return if (a.app == PhoneAction.Message.WHATSAPP) whatsapp(name, number, a.text) else sendSms(name, number, a.text)
     }
 
+    /** Opens the chat with the text filled in; in direct mode, Send is then tapped for the user. */
     private fun whatsapp(name: String, number: String, text: String): ActionResult {
         val pkg = WHATSAPP_PACKAGES.firstOrNull(::installed) ?: return fail(R.string.act_whatsapp_missing)
         val url = "https://wa.me/${contacts.international(number)}?text=" + Uri.encode(text)
         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return ok(R.string.act_whatsapp_ready, name)
+        val sending = direct && text.isNotBlank() && tasks.tapSend(pkg) { sent ->
+            if (sent) activity.add(ActivityEntry.Kind.MESSAGE, strings.get(R.string.log_whatsapp, name, text))
+        }
+        return if (sending) ok(R.string.act_whatsapp_sending, name) else ok(R.string.act_whatsapp_ready, name)
     }
 
     private fun sendSms(name: String, number: String, text: String): ActionResult {
@@ -293,26 +248,7 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
         AppLog.d("Action failed: ${it.message}")
     }
 
-    /** Time like "7:05 AM" or "19:05", following the phone's 12/24-hour setting. */
-    private fun clock(hour: Int, minute: Int): String {
-        val c = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-        }
-        return DateFormat.getTimeFormat(context).format(c.time)
-    }
-
-    private fun duration(seconds: Int): String = when {
-        seconds % HOUR_S == 0 -> strings.plural(R.plurals.duration_hours, seconds / HOUR_S, seconds / HOUR_S)
-        seconds % MINUTE_S == 0 -> strings.plural(R.plurals.duration_minutes, seconds / MINUTE_S, seconds / MINUTE_S)
-        seconds > MINUTE_S -> strings.get(R.string.duration_min_sec, seconds / MINUTE_S, seconds % MINUTE_S)
-        else -> strings.plural(R.plurals.duration_seconds, seconds, seconds)
-    }
-
     private companion object {
-        const val MINUTE_S = 60
-        const val HOUR_S = 3600
-        const val MINUTE_MS = 60_000L
         const val MAPS = "com.google.android.apps.maps"
         const val YOUTUBE = "com.google.android.youtube"
         const val SPOTIFY = "com.spotify.music"

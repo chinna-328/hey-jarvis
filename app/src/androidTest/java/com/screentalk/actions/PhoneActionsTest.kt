@@ -46,7 +46,12 @@ class PhoneActionsTest {
             confirmMode = ConfirmMode.SCREEN
         }
         val log = ActivityLog(File(ctx.cacheDir, "test-activity.json").apply { delete() }, EncryptedFiles(KeystoreDataCipher))
-        return PhoneActions(ctx, ActionDeps(memory, AndroidStrings(ctx), settings, log, MessageInbox(), c.modes, c.calls) { false })
+        return PhoneActions(
+            ctx,
+            ActionDeps(memory, AndroidStrings(ctx), settings, log, MessageInbox(), c.modes, c.calls, NoTasks) {
+                false
+            }
+        )
     }
 
     @Test
@@ -88,4 +93,10 @@ class PhoneActionsTest {
         assertEquals(4, NameMatcher.best("youtube", items)?.second)
         assertEquals(1, NameMatcher.best("whatsap", items)?.second)
     }
+}
+
+private object NoTasks : ScreenTasks {
+    override fun start(goal: String) = false
+
+    override fun tapSend(pkg: String, onDone: (Boolean) -> Unit) = false
 }

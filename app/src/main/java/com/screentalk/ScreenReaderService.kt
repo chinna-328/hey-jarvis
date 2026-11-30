@@ -6,11 +6,21 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.view.accessibility.AccessibilityEvent
 import com.screentalk.R
+import com.screentalk.actions.ConfirmGate
+import com.screentalk.actions.PhoneAction
+import com.screentalk.agent.AccessibilityScreen
+import com.screentalk.agent.AgentCallbacks
+import com.screentalk.agent.AgentResult
+import com.screentalk.agent.ScreenAgent
 import com.screentalk.calls.CallWords
 import com.screentalk.capture.ScreenCapture
+import com.screentalk.conversation.ConfirmPrompt
 import com.screentalk.conversation.ConversationController
 import com.screentalk.conversation.ConversationState
 import com.screentalk.conversation.Phase
+import com.screentalk.core.AppLog
+import com.screentalk.data.activity.ActivityEntry
+import com.screentalk.data.settings.ConfirmMode
 import com.screentalk.llm.ScreenSnapshot
 import com.screentalk.overlay.OverlayOwner
 import com.screentalk.overlay.OverlayWindows
@@ -23,6 +33,8 @@ import com.screentalk.ui.photo.PhotoPickerActivity
 import com.screentalk.voice.ListenCallbacks
 import com.screentalk.voice.VoiceIO
 import com.screentalk.wake.WakeWordService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -99,6 +111,114 @@ class ScreenReaderService : AccessibilityService() {
                 voice.finishListening()
                 finish(null)
             }
+        }
+    }
+
+    // ---- screen agent
+
+    private var agentJob: Job? = null
+    private var agentAnswer: CompletableDeferred<Boolean>? = null
+
+    /** Runs the screen agent on [goal] in the background; false without an AI key. */
+    fun startAgent(goal: String): Boolean {
+        val c = appContainer
+        val provider = c.providers.current() ?: return false
+        agentJob?.cancel()
+        agentJob = scope.launch {
+            delay(AGENT_START_DELAY_MS) // let the reply finish speaking
+            controller.stop()
+            windows.removeSheet() // the agent works on the app underneath
+            WakeWordService.hold(WakeWordService.HOLD_PANEL, false)
+            showCard()
+            val screen = AccessibilityScreen(this@ScreenReaderService) { name -> c.actions.run(PhoneAction.OpenApp(name)).ok }
+            val result = try {
+                ScreenAgent(provider, screen, agentCallbacks, c.screenPrivacy::isPrivate).run(goal)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                AgentResult.Failed(AgentResult.Failed.Reason.NOT_UNDERSTOOD).also { AppLog.w("Screen agent failed", e) }
+            }
+            reportAgent(result)
+        }
+        return true
+    }
+
+    /** Taps [pkg]'s Send button when it appears (WhatsApp opened with the message filled in). */
+    fun tapSend(
+        pkg: String,
+        onDone: (Boolean) -> Unit
+    ) = scope.launch { onDone(AccessibilityScreen.tapSend(this@ScreenReaderService, pkg)) }
+
+    private fun stopAgent() {
+        agentJob?.cancel()
+        agentJob = null
+        agentAnswer?.complete(false)
+        state.agentStep = null
+        state.confirm = null
+    }
+
+    private val agentCallbacks = object : AgentCallbacks {
+        override fun progress(step: Int, text: String) {
+            state.agentStep = getString(R.string.agent_step, step, text)
+        }
+
+        override suspend fun confirm(action: String): Boolean {
+            val prompt = getString(R.string.agent_confirm, action)
+            val answer = CompletableDeferred<Boolean>()
+            agentAnswer = answer
+            state.confirm = ConfirmPrompt(prompt, ask = true)
+            WakeWordService.hold(WakeWordService.HOLD_CONVERSATION, true)
+            voice.speak(prompt) {
+                voice.listenUntilSilence(
+                    AGENT_SILENCE_MS,
+                    ListenCallbacks(
+                        onDone = { answer.complete(ConfirmGate.proceed(ConfirmMode.ASK, it)) },
+                        onError = { answer.complete(false) }
+                    )
+                )
+                scope.launch {
+                    delay(ConfirmGate.ASK_MS)
+                    voice.finishListening()
+                    answer.complete(false)
+                }
+            }
+            return try {
+                answer.await()
+            } finally {
+                voice.cancelListening()
+                state.confirm = null
+                agentAnswer = null
+                WakeWordService.hold(WakeWordService.HOLD_CONVERSATION, false)
+            }
+        }
+    }
+
+    private fun reportAgent(result: AgentResult) {
+        val text = when (result) {
+            is AgentResult.Done -> result.summary.also {
+                appContainer.activity.add(ActivityEntry.Kind.AGENT, getString(R.string.log_agent, it))
+            }
+
+            is AgentResult.NeedsInfo -> result.question
+
+            AgentResult.Declined -> getString(R.string.agent_declined)
+
+            AgentResult.HandedOver -> getString(R.string.agent_handed_over)
+
+            is AgentResult.Failed -> getString(
+                when (result.reason) {
+                    AgentResult.Failed.Reason.TOO_MANY_STEPS -> R.string.agent_too_many
+                    AgentResult.Failed.Reason.NOT_UNDERSTOOD -> R.string.agent_not_understood
+                    AgentResult.Failed.Reason.PRIVATE_APP -> R.string.agent_private_app
+                }
+            )
+        }
+        state.agentStep = text
+        if (appContainer.settings.speakAnswers) voice.speak(text) {}
+        scope.launch {
+            delay(CARD_LINGER_MS * 2)
+            state.agentStep = null
+            if (state.phase == Phase.IDLE) hideCard(now = false)
         }
     }
 
@@ -214,12 +334,13 @@ class ScreenReaderService : AccessibilityService() {
         windows.showCard {
             VoiceCard(
                 state = state,
-                onConfirm = controller::answerConfirm,
+                onConfirm = { go -> agentAnswer?.complete(go) ?: controller.answerConfirm(go) },
                 onExpand = {
                     hideCard(now = true)
                     showSheet()
                 },
                 onClose = {
+                    stopAgent()
                     controller.stop()
                     hideCard(now = false)
                 }
@@ -303,6 +424,7 @@ class ScreenReaderService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        stopAgent()
         if (instance === this) instance = null
         WakeWordService.hold(WakeWordService.HOLD_CONVERSATION, false)
         WakeWordService.hold(WakeWordService.HOLD_PANEL, false)
@@ -327,6 +449,8 @@ class ScreenReaderService : AccessibilityService() {
         private const val CARD_LINGER_MS = 2_500L
         private const val CARD_EXIT_MS = 320L
         private const val CALL_SILENCE_MS = 1_000L
+        private const val AGENT_SILENCE_MS = 1_200L
+        private const val AGENT_START_DELAY_MS = 1_500L
         private const val CALL_LISTEN_MS = 6_000L
     }
 }

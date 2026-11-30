@@ -61,6 +61,9 @@ sealed interface PhoneAction {
         enum class Command { ANSWER, REJECT, END }
     }
 
+    /** A multi-step task done by tapping and typing in other apps (see [com.screentalk.agent.ScreenAgent]). */
+    data class DoTask(val goal: String) : PhoneAction
+
     /** "What time is it?", answered offline. */
     data object TellTime : PhoneAction
 
@@ -74,7 +77,7 @@ sealed interface PhoneAction {
 /** Calls and texts go through a confirm step first (see [ConfirmGate]). */
 val PhoneAction.needsConfirm: Boolean
     get() = this is PhoneAction.Call ||
-        (this is PhoneAction.Message && app == PhoneAction.Message.SMS) ||
+        this is PhoneAction.Message ||
         this is PhoneAction.Reply ||
         this is PhoneAction.ScheduleMessage
 
@@ -110,6 +113,7 @@ object ActionParser {
         "reply" to { f -> f.str("text")?.let { PhoneAction.Reply(f.str("contact"), it) } },
         "mode" to { f -> enumOf<com.screentalk.automation.Mode>(f.str("mode"))?.let(PhoneAction::SetMode) },
         "read_calendar" to { _ -> PhoneAction.ReadCalendar },
+        "do_task" to { f -> f.str("goal")?.let(PhoneAction::DoTask) },
         "call_control" to { f -> enumOf<PhoneAction.CallControl.Command>(f.str("command"))?.let(PhoneAction::CallControl) }
     )
 

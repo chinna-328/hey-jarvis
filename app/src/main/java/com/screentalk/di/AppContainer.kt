@@ -64,7 +64,7 @@ class AppContainer(context: Context) {
 
     val actions: ActionExecutor = PhoneActions(
         app,
-        ActionDeps(memory, strings, settings, activity, inbox, modes, calls) { action ->
+        ActionDeps(memory, strings, settings, activity, inbox, modes, calls, ServiceScreenTasks) { action ->
             ScreenReaderService.instance?.performGlobalAction(action) == true
         }
     )
@@ -75,4 +75,11 @@ class AppContainer(context: Context) {
 
     /** What a conversation needs (overlay, assistant and in-app chats share these). */
     fun conversationDeps() = ConversationDeps(settings, chats, memory, providers, actions, strings, routines = routines)
+}
+
+/** [ScreenTasks] through the running accessibility service. */
+private object ServiceScreenTasks : com.screentalk.actions.ScreenTasks {
+    override fun start(goal: String) = ScreenReaderService.instance?.startAgent(goal) == true
+
+    override fun tapSend(pkg: String, onDone: (Boolean) -> Unit) = ScreenReaderService.instance?.tapSend(pkg, onDone) != null
 }
