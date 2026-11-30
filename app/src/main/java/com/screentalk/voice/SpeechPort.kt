@@ -16,8 +16,11 @@ class ListenCallbacks(
 interface SpeechPort {
     val isListening: Boolean
 
-    /** Listen until the user has been quiet for [silenceMs]; see [ListenCallbacks]. */
-    fun listenUntilSilence(silenceMs: Long, callbacks: ListenCallbacks)
+    /**
+     * Listen until the user has been quiet for [silenceMs]; see [ListenCallbacks]. With [smart], short
+     * commands and questions finish sooner ([SmartEndpoint]).
+     */
+    fun listenUntilSilence(silenceMs: Long, callbacks: ListenCallbacks, smart: Boolean = false)
 
     /** Stop listening now and deliver what was heard so far. */
     fun finishListening()

@@ -53,9 +53,16 @@ interface LlmProvider {
  */
 internal fun conversation(screen: ScreenSnapshot, history: List<Turn>, question: String, photo: ByteArray?): List<Turn> {
     val turns = history + Turn(Role.USER, question, listOfNotNull(photo))
+    // The screenshot goes only with the first question: re-uploading it on every follow-up is slow,
+    // and the model keeps the screen text either way.
+    val shot = screen.jpeg.takeIf { history.isEmpty() }
     return turns.mapIndexed { i, t ->
         if (i == 0 && screen.hasScreen) {
-            Turn(Role.USER, Prompts.screenBlock(screen) + "\n\nQuestion: " + t.text, listOfNotNull(screen.jpeg) + t.images)
+            Turn(
+                Role.USER,
+                Prompts.screenBlock(screen, shotAttached = shot != null) + "\n\nQuestion: " + t.text,
+                listOfNotNull(shot) + t.images
+            )
         } else {
             t
         }

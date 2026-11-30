@@ -288,7 +288,7 @@ private class FakeSpeech : SpeechPort {
     private var listener: ListenCallbacks? = null
     override var isListening = false
 
-    override fun listenUntilSilence(silenceMs: Long, callbacks: ListenCallbacks) {
+    override fun listenUntilSilence(silenceMs: Long, callbacks: ListenCallbacks, smart: Boolean) {
         isListening = true
         listener = callbacks
     }

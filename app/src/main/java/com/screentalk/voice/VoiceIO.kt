@@ -25,9 +25,9 @@ class VoiceIO(
 
     override val isListening get() = input.isListening
 
-    override fun listenUntilSilence(silenceMs: Long, callbacks: ListenCallbacks) {
+    override fun listenUntilSilence(silenceMs: Long, callbacks: ListenCallbacks, smart: Boolean) {
         output.stop()
-        input.listen(silenceMs, callbacks)
+        input.listen(silenceMs, callbacks, smart)
     }
 
     override fun finishListening() = input.finishNow()

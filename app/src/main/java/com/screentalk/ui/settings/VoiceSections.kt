@@ -43,6 +43,12 @@ internal fun ConversationSection(state: SettingsUiState, vm: SettingsViewModel) 
         onChange = vm::setSilence,
         onDone = vm::commitSilence
     )
+    SwitchRow(
+        stringResource(R.string.voice_smart_end),
+        stringResource(R.string.voice_smart_end_detail),
+        state.smartEndpoint,
+        vm::setSmartEndpoint
+    )
     SwitchRow(stringResource(R.string.voice_speak), null, state.speakAnswers, vm::setSpeakAnswers)
     SwitchRow(
         stringResource(R.string.voice_keep_listening),

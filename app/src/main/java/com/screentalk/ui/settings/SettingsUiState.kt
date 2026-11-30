@@ -45,6 +45,8 @@ data class SettingsUiState(
     val voiceCard: Boolean = true,
     val webSearch: Boolean = true,
     val bargeIn: Boolean = true,
+    val smartEndpoint: Boolean = true,
+    val fastReplies: Boolean = true,
     val language: String = Languages.AUTO,
     val voice: String? = null,
     val voices: List<VoiceOption> = emptyList(),

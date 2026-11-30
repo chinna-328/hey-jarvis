@@ -1,9 +1,12 @@
 package com.screentalk.data.settings
 
-/** AI provider the user picked. [keyUrl] is where to get an API key. */
-enum class Provider(val label: String, val keyUrl: String, val defaultModel: String) {
+/**
+ * AI provider the user picked. [keyUrl] is where to get an API key. [fastModel] is used with "Fast
+ * replies" when the user hasn't typed a model (null: [defaultModel] is already fast).
+ */
+enum class Provider(val label: String, val keyUrl: String, val defaultModel: String, val fastModel: String? = null) {
     GEMINI("Gemini", "aistudio.google.com", "gemini-flash-latest"),
-    CLAUDE("Claude", "platform.claude.com", "claude-opus-5-5"),
+    CLAUDE("Claude", "platform.claude.com", "claude-opus-5-5", fastModel = "claude-haiku-5-5"),
     OPENAI("ChatGPT", "platform.openai.com/api-keys", "gpt-6.1-terra")
 }
 

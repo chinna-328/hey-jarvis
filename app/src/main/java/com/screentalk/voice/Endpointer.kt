@@ -8,8 +8,12 @@ package com.screentalk.voice
 class Endpointer(
     private val silenceMs: Long,
     startedAt: Long,
-    private val startTimeoutMs: Long = maxOf(silenceMs, MIN_START_TIMEOUT_MS)
+    private val startTimeoutMs: Long = maxOf(silenceMs, MIN_START_TIMEOUT_MS),
+    /** How long to wait for the transcript so far (see [SmartEndpoint]); the fixed [silenceMs] by default. */
+    private val waitFor: (String) -> Long = { silenceMs }
 ) {
+    private var waitCacheText: String? = null
+    private var waitCacheMs = silenceMs
     private val finals = mutableListOf<String>()
     private var partial = ""
 
@@ -47,8 +51,17 @@ class Endpointer(
     fun transcript(): String =
         (finals + listOfNotNull(partial.takeIf { it.isNotBlank() })).joinToString(" ")
 
-    fun shouldFinish(now: Long): Boolean =
-        now - lastSpeechAt >= if (heardSpeech) silenceMs else startTimeoutMs
+    fun shouldFinish(now: Long): Boolean = now - lastSpeechAt >= if (heardSpeech) currentWait() else startTimeoutMs
+
+    /** [waitFor] for the current transcript, recomputed only when the words change. */
+    private fun currentWait(): Long {
+        val t = transcript()
+        if (t != waitCacheText) {
+            waitCacheText = t
+            waitCacheMs = waitFor(t)
+        }
+        return waitCacheMs
+    }
 
     private companion object {
         /** However short the silence window, give the user this long to start talking. */

@@ -43,7 +43,10 @@ class SettingsRepository(
         prefs.edit { if (clean.isEmpty()) remove(keyPref(p)) else putString(keyPref(p), secrets.encrypt(clean)) }
     }
 
-    fun model(p: Provider): String = prefs.getString(modelPref(p), null)?.takeIf { it.isNotBlank() } ?: p.defaultModel
+    /** The model the user typed; else the fast one with "Fast replies"; else the provider's default. */
+    fun model(p: Provider): String = prefs.getString(modelPref(p), null)?.takeIf { it.isNotBlank() && it != p.defaultModel }
+        ?: p.fastModel?.takeIf { fastReplies }
+        ?: p.defaultModel
 
     fun setModel(p: Provider, value: String) = prefs.edit { putString(modelPref(p), value.trim()) }
 
@@ -75,6 +78,16 @@ class SettingsRepository(
     var memoryEnabled: Boolean
         get() = prefs.getBoolean(KEY_MEMORY, true)
         set(value) = prefs.edit { putBoolean(KEY_MEMORY, value) }
+
+    /** Answer short commands and questions as soon as the user stops (see SmartEndpoint). */
+    var smartEndpoint: Boolean
+        get() = prefs.getBoolean(KEY_SMART_ENDPOINT, true)
+        set(value) = prefs.edit { putBoolean(KEY_SMART_ENDPOINT, value) }
+
+    /** Use the provider's faster model unless the user typed a model name. */
+    var fastReplies: Boolean
+        get() = prefs.getBoolean(KEY_FAST, true)
+        set(value) = prefs.edit { putBoolean(KEY_FAST, value) }
 
     /** Silence (ms) after the last word before Jarvis sends what was said. */
     var silenceMs: Long
@@ -247,6 +260,8 @@ class SettingsRepository(
         private const val KEY_RATE = "speech_rate"
         private const val KEY_PITCH = "speech_pitch"
         private const val KEY_APP_LOCK = "app_lock"
+        private const val KEY_SMART_ENDPOINT = "smart_endpoint"
+        private const val KEY_FAST = "fast_replies"
         private const val KEY_USER_NAME = "user_name"
         private const val MAX_NAME = 60
         private const val KEY_CONFIRM = "confirm_mode"

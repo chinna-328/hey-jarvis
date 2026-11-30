@@ -31,13 +31,14 @@ internal class SpeechInput(
 
     val isListening get() = session != null
 
-    fun listen(silenceMs: Long, cb: ListenCallbacks) {
+    fun listen(silenceMs: Long, cb: ListenCallbacks, smart: Boolean = false) {
         cancel()
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             cb.onError(strings.get(R.string.err_mic_permission))
             return
         }
-        val s = Session(Endpointer(silenceMs, SystemClock.elapsedRealtime()), silenceMs, cb)
+        val wait: (String) -> Long = if (smart) ({ t -> SmartEndpoint.waitFor(t, silenceMs) }) else ({ silenceMs })
+        val s = Session(Endpointer(silenceMs, SystemClock.elapsedRealtime(), waitFor = wait), silenceMs, cb)
         session = s
         if (startSegment(s)) main.post(s.ticker)
     }

@@ -134,6 +134,18 @@
     <string name="act_need_screen_access">Turn on screen access for Jarvis so I can do that</string>
     <string name="act_cancelled">Cancelled</string>
     <string name="conv_on_it">On it.</string>
+    <string name="on_your_phone">On your phone</string>
+    <string name="voice_smart_end">Answer as soon as I stop</string>
+    <string name="voice_smart_end_detail">Short commands run after a moment’s pause and short questions after 1.5 s. Longer talk still waits the time above.</string>
+    <string name="fast_replies">Fast replies</string>
+    <string name="fast_replies_detail">Use the provider’s quicker model (Claude Haiku instead of Opus) unless you type a model above.</string>
+    <string name="offline_number">%1$s is %2$s</string>
+    <string name="offline_conversion">%1$s %2$s is %3$s %4$s</string>
+    <string name="offline_weekday">%1$s is a %2$s</string>
+    <plurals name="offline_days_until">
+        <item quantity="one">%1$d day until %2$s</item>
+        <item quantity="other">%1$d days until %2$s</item>
+    </plurals>
     <string name="confirm_reply">Replying to %1$s: %2$s. Say cancel to stop.</string>
     <string name="ask_reply">Reply to %1$s: %2$s? Say yes or no.</string>
     <string name="reply_latest">the last message</string>

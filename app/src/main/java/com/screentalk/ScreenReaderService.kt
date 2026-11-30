@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import com.screentalk.R
 import com.screentalk.actions.ConfirmGate
@@ -38,6 +39,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -244,6 +246,7 @@ class ScreenReaderService : AccessibilityService() {
     }
 
     private fun startVoice(fromWake: Boolean) {
+        wakeAt = SystemClock.elapsedRealtime()
         if (capturing || windows.suppressed) {
             if (fromWake) WakeWordService.hold(WakeWordService.HOLD_CONVERSATION, false)
             return
@@ -253,13 +256,30 @@ class ScreenReaderService : AccessibilityService() {
             controller.micPressed() // chat is open: just listen there
             return
         }
-        withFreshScreen { snap ->
-            if (appContainer.settings.showVoiceCard) showCard()
+        // Listen right away; the screen is captured meanwhile and only needed when the AI is asked.
+        capturing = true
+        controller.stop(notify = false)
+        val snap = scope.async {
+            try {
+                windows.setAllVisible(false)
+                delay(HIDE_BEFORE_CAPTURE_MS) // keep our windows out of the screenshot
+                captureNow()
+            } finally {
+                windows.setAllVisible(true)
+                capturing = false
+            }
+        }
+        scope.launch {
             chime()
             delay(CHIME_GAP_MS)
+            AppLog.d("Speed: listening ${SystemClock.elapsedRealtime() - wakeAt} ms after the wake word")
             controller.start(snap)
+            snap.await()
+            if (appContainer.settings.showVoiceCard) showCard()
         }
     }
+
+    private var wakeAt = 0L
 
     /** Tap: open the chat. Continue a recent conversation on the same app, else read the screen fresh. */
     private fun onBubbleTap() {

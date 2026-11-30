@@ -82,6 +82,12 @@ internal fun ProviderSection(state: SettingsUiState, vm: SettingsViewModel) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+        SwitchRow(
+            stringResource(R.string.fast_replies),
+            stringResource(R.string.fast_replies_detail),
+            state.fastReplies,
+            vm::setFastReplies
+        )
         val testing = state.keyTest?.running == true
         Button(enabled = !testing, onClick = vm::testConnection) {
             Text(stringResource(if (testing) R.string.test_running else R.string.test_connection))

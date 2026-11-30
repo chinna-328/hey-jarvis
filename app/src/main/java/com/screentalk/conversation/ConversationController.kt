@@ -5,6 +5,8 @@ import com.screentalk.actions.ActionExecutor
 import com.screentalk.actions.ActionParser
 import com.screentalk.actions.ActionResult
 import com.screentalk.actions.CommandRules
+import com.screentalk.actions.OfflineAnswerText
+import com.screentalk.actions.OfflineAnswers
 import com.screentalk.actions.PhoneAction
 import com.screentalk.actions.needsConfirm
 import com.screentalk.automation.Routine
@@ -31,6 +33,7 @@ import com.screentalk.voice.SpeechPort
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -65,6 +68,9 @@ class ConversationController(
     private val strings get() = deps.strings
 
     private var snapshot: ScreenSnapshot? = null
+
+    /** The screen still being captured while the user already talks ([start] with a Deferred). */
+    private var pendingScreen: Deferred<ScreenSnapshot>? = null
     private val turns = mutableListOf<Turn>()
     private var job: Job? = null
     private var active = false
@@ -93,6 +99,23 @@ class ConversationController(
         state.thumbnail = screen.jpeg?.let { deps.images.thumbnail(it, SCREEN_THUMB_SAMPLE) }
         // Without a key the offline commands still work; questions explain that a key is needed.
         if (listenNow) listen() else setPhase(Phase.IDLE)
+    }
+
+    /**
+     * Start listening right away while [screen] is still being captured; the screen is only needed
+     * once the question goes to the AI, so the user doesn't wait for the capture.
+     */
+    fun start(screen: Deferred<ScreenSnapshot>) {
+        reset(ScreenSnapshot.NONE)
+        pendingScreen = screen
+        listen()
+        scope.launch {
+            val s = screen.await()
+            if (pendingScreen !== screen) return@launch
+            snapshot = s
+            state.appName = s.appName.takeIf { it.isNotBlank() }
+            state.thumbnail = s.jpeg?.let { deps.images.thumbnail(it, SCREEN_THUMB_SAMPLE) }
+        }
     }
 
     /** A chat inside the Jarvis app, with no screen. */
@@ -181,6 +204,7 @@ class ConversationController(
         stop(notify = false)
         active = true
         snapshot = screen
+        pendingScreen = null
         chatId = null
         turns.clear()
         state.messages.clear()
@@ -205,8 +229,9 @@ class ConversationController(
         state.hint = ""
         setPhase(Phase.LISTENING)
         speech.listenUntilSilence(
-            settings.silenceMs,
-            ListenCallbacks(
+            silenceMs = settings.silenceMs,
+            smart = settings.smartEndpoint,
+            callbacks = ListenCallbacks(
                 onLevel = { state.level = it },
                 onTranscript = { state.transcript = it },
                 onDone = ::onHeard,
@@ -251,6 +276,7 @@ class ConversationController(
         val routine = if (photo == null) deps.routines.match(question) else null
         if (routine != null) return runRoutine(routine, provider)
         if (photo == null && runCommand(question, offlineOnly = provider == null)) return
+        if (photo == null && answerOffline(question)) return
         if (provider == null) {
             showError(strings.get(R.string.conv_add_key, settings.provider.label))
             return
@@ -267,9 +293,11 @@ class ConversationController(
             Prompts.system(if (settings.memoryEnabled) deps.memory.facts.value else emptyList(), settings.languageName())
         )
         job?.cancel()
+        val pending = pendingScreen
         job = scope.launch {
             try {
-                val answer = provider.stream(screen, history, question, photo, context) { full ->
+                val shown = pending?.await() ?: screen
+                val answer = provider.stream(shown, history, question, photo, context) { full ->
                     deps.mainThread.post { reply.onText(full) }
                 }
                 deps.mainThread.post { reply.finish(answer) }
@@ -296,6 +324,13 @@ class ConversationController(
         return true
     }
 
+    /** Sums, conversions and dates are worked out exactly on the phone ([OfflineAnswers]). */
+    private fun answerOffline(question: String): Boolean {
+        val a = OfflineAnswers.answer(question) ?: return false
+        showLocal(question, listOf(ActionResult(true, OfflineAnswerText.format(a, strings))), emptyList(), ::listenOrIdle)
+        return true
+    }
+
     /**
      * A routine: its offline steps run on the phone; the rest ("What's the weather?") go to the AI
      * as one question afterwards.
@@ -318,7 +353,7 @@ class ConversationController(
     /** Shows and speaks what offline actions did, confirms any calls or texts, then runs [then]. */
     private fun showLocal(question: String, results: List<ActionResult>, gated: List<PhoneAction>, then: () -> Unit) {
         val text = results.joinToString(" ") { sentence(it.message) }.ifBlank { strings.get(R.string.conv_on_it) }
-        val msgId = state.add(UiMessage(fromUser = false, text = text))
+        val msgId = state.add(UiMessage(fromUser = false, text = text, onDevice = true))
         turns += Turn(Role.USER, question)
         turns += Turn(Role.ASSISTANT, text)
         persist()

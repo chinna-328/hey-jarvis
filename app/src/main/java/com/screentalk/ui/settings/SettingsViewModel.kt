@@ -89,6 +89,8 @@ class SettingsViewModel(
         voiceCard = settings.showVoiceCard,
         webSearch = settings.webSearch,
         bargeIn = settings.bargeIn,
+        smartEndpoint = settings.smartEndpoint,
+        fastReplies = settings.fastReplies,
         language = settings.language,
         voice = settings.ttsVoice,
         rate = settings.speechRate,
@@ -281,6 +283,14 @@ class SettingsViewModel(
     fun setWebSearch(on: Boolean) = toggle(on, { settings.webSearch = it }) { copy(webSearch = it) }
 
     fun setBargeIn(on: Boolean) = toggle(on, { settings.bargeIn = it }) { copy(bargeIn = it) }
+
+    fun setSmartEndpoint(on: Boolean) = toggle(on, { settings.smartEndpoint = it }) { copy(smartEndpoint = it) }
+
+    /** Switching models changes what the model field shows. */
+    fun setFastReplies(on: Boolean) {
+        settings.fastReplies = on
+        _state.update { it.copy(fastReplies = on, model = settings.activeModel(), keyTest = null) }
+    }
 
     fun setMemoryEnabled(on: Boolean) = toggle(on, { settings.memoryEnabled = it }) { copy(memoryEnabled = it) }
 

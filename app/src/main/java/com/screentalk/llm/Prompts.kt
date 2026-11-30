@@ -63,13 +63,17 @@ object Prompts {
 
     private const val MAX_SCREEN_CHARS = 30_000
 
-    fun screenBlock(s: ScreenSnapshot): String {
+    fun screenBlock(s: ScreenSnapshot, shotAttached: Boolean = s.jpeg != null): String {
         val body = when {
             s.text.isBlank() -> "(no readable text on this screen)"
             s.text.length > MAX_SCREEN_CHARS -> s.text.take(MAX_SCREEN_CHARS) + "\n[... screen text truncated]"
             else -> s.text
         }
-        val shot = if (s.jpeg != null) "\nA screenshot of the same screen is attached." else ""
+        val shot = when {
+            shotAttached -> "\nA screenshot of the same screen is attached."
+            s.jpeg != null -> "\n(A screenshot went with the first question; only the screen text is repeated now.)"
+            else -> ""
+        }
         return "<screen app=\"${s.appName}\">\n$body\n</screen>$shot"
     }
 }

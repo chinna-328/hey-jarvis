@@ -23,7 +23,9 @@ data class UiMessage(
     /** Results of phone actions ("Alarm set for 7:00 AM"), shown as chips. */
     val notes: List<String> = emptyList(),
     /** Still being written (streaming). */
-    val streaming: Boolean = false
+    val streaming: Boolean = false,
+    /** Answered on the phone, without the cloud AI. */
+    val onDevice: Boolean = false
 )
 
 /** "Calling Mom. Say cancel to stop." with a Cancel button ([ask]: also a Yes button). */

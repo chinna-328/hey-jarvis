@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -137,6 +138,13 @@ fun AssistantBubble(m: UiMessage, onReadAloud: (String) -> Unit = {}) {
                 Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = cs.primary)
                 Spacer(Modifier.width(6.dp))
                 Text(note, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            }
+        }
+        if (m.onDevice) {
+            Row(Modifier.padding(start = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.PhoneAndroid, null, Modifier.size(14.dp), tint = cs.onSurfaceVariant)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.on_your_phone), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
             }
         }
         if (m.usedWeb) {
