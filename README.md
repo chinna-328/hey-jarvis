@@ -19,6 +19,14 @@ can carry out simple phone actions.
 - **Photos:** take or pick a photo and ask about it.
 - **Your choice of AI:** Claude, Gemini or ChatGPT with your own API key.
 
+## Download
+
+**[Download Jarvis for Android (ScreenTalk.apk)](https://github.com/chinna-328/hey-jarvis/releases/download/v1.6.0/ScreenTalk.apk)**
+· [all releases](https://github.com/chinna-328/hey-jarvis/releases)
+
+Open the link on an Android phone (Android 11 or newer), allow installs from your browser when
+asked, and tap **Install**. No API key is needed to start; see [API keys](#api-keys).
+
 ## Quick start with Docker
 
 ```bash
@@ -36,7 +44,7 @@ install on your computer) and starts a small web page that serves it:
 
 The first build downloads the Android SDK and libraries and takes about 10–15 minutes; later
 builds are cached. Stop it with `docker compose down`. A ready-made APK is also attached to the
-repository's **Releases** page.
+repository's [Releases](https://github.com/chinna-328/hey-jarvis/releases) page.
 
 ## Environment variables
 
