@@ -133,6 +133,23 @@ class SettingsRepository(
         get() = prefs.getFloat(KEY_PITCH, 1f)
         set(value) = prefs.edit { putFloat(KEY_PITCH, value.coerceIn(MIN_VOICE_SCALE, MAX_VOICE_SCALE)) }
 
+    // ---- privacy
+
+    /** Ask for fingerprint, face or PIN when opening the Jarvis app. */
+    var appLock: Boolean
+        get() = prefs.getBoolean(KEY_APP_LOCK, false)
+        set(value) = prefs.edit { putBoolean(KEY_APP_LOCK, value) }
+
+    /** Apps the user added to the never-read list (on top of the built-in banking/password apps). */
+    var privateApps: Set<String>
+        get() = prefs.getStringSet(KEY_PRIVATE_APPS, null)?.toSet().orEmpty()
+        set(value) = prefs.edit { putStringSet(KEY_PRIVATE_APPS, value.toSet()) }
+
+    /** Delete chats, photos and the activity log after this many days; 0 = keep forever. */
+    var retentionDays: Int
+        get() = prefs.getInt(KEY_RETENTION, 0)
+        set(value) = prefs.edit { putInt(KEY_RETENTION, value.coerceAtLeast(0)) }
+
     private fun keyPref(p: Provider) = "${p.name.lowercase()}_key"
 
     private fun modelPref(p: Provider) = "${p.name.lowercase()}_model"
@@ -155,6 +172,12 @@ class SettingsRepository(
         private const val KEY_TTS_VOICE = "tts_voice"
         private const val KEY_RATE = "speech_rate"
         private const val KEY_PITCH = "speech_pitch"
+        private const val KEY_APP_LOCK = "app_lock"
+        private const val KEY_PRIVATE_APPS = "private_apps"
+        private const val KEY_RETENTION = "retention_days"
+
+        /** Choices for [retentionDays]. */
+        val RETENTION_CHOICES = listOf(0, 7, 30, 90)
 
         const val DEFAULT_SILENCE_MS = 3_000L
         const val MIN_SILENCE_MS = 2_000L

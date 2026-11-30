@@ -69,6 +69,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel(factory
             item("language") { LanguageSection(state, vm) }
             item("memory") { MemorySection(state, vm) }
             item("permissions") { PermissionsSection(state, requests) }
+            item("privacy") { PrivacySection() }
             item("data") { DataSection(state, vm) }
         }
     }

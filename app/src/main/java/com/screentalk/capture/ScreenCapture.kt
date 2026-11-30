@@ -13,8 +13,8 @@ import com.screentalk.core.appInfoOrNull
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-/** What's on screen as text, plus the app in front. */
-class ScreenText(val appName: String?, val packageName: String, val text: String)
+/** What's on screen as text, plus the app in front. [passwordVisible]: a password field is showing. */
+class ScreenText(val appName: String?, val packageName: String, val text: String, val passwordVisible: Boolean = false)
 
 /** Reads the current screen through the accessibility service (text tree and screenshot). */
 object ScreenCapture {
@@ -33,7 +33,7 @@ object ScreenCapture {
             }
         }
         val pkg = app ?: foregroundPackage(service)
-        return ScreenText(pkg?.let { appLabel(service, it) }, pkg.orEmpty(), out.toString())
+        return ScreenText(pkg?.let { appLabel(service, it) }, pkg.orEmpty(), out.toString(), out.sawPassword)
     }
 
     /** Package of the app in front, ignoring Jarvis's own windows. */
@@ -91,13 +91,17 @@ object ScreenCapture {
 
     private fun walk(node: AccessibilityNodeInfo, out: TextCollector, depth: Int) {
         if (depth > MAX_DEPTH || out.full) return
-        if (node.isVisibleToUser) addNodeText(out, node.text, node.contentDescription, node.hintText)
+        if (node.isPassword) {
+            out.passwordField()
+        } else if (node.isVisibleToUser) {
+            addNodeText(out, node.text, node.contentDescription, node.hintText)
+        }
         for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it, out, depth + 1) }
     }
 
     private fun walkView(node: AssistStructure.ViewNode, out: TextCollector, depth: Int) {
         if (depth > MAX_DEPTH || out.full || node.visibility != View.VISIBLE) return
-        addNodeText(out, node.text, node.contentDescription, node.hint)
+        if (PasswordFields.isPassword(node)) out.passwordField() else addNodeText(out, node.text, node.contentDescription, node.hint)
         for (i in 0 until node.childCount) walkView(node.getChildAt(i), out, depth + 1)
     }
 

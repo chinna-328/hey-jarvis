@@ -123,7 +123,8 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
                 controller.start(snap)
             }
         } else {
-            controller.start(ScreenSnapshot(appName.orEmpty(), screenText, jpeg, appPkg))
+            val snap = ScreenSnapshot(appName.orEmpty(), screenText, jpeg, appPkg)
+            controller.start(deps.screenPrivacy.protect(snap, passwordVisible = text.sawPassword))
         }
     }
 

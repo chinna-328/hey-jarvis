@@ -15,6 +15,7 @@ import com.screentalk.llm.Turn
 import com.screentalk.testing.FakeSecrets
 import com.screentalk.testing.FakeStrings
 import com.screentalk.testing.InMemoryPrefs
+import com.screentalk.testing.TestFiles
 import com.screentalk.voice.ListenCallbacks
 import com.screentalk.voice.SpeechPort
 import java.io.IOException
@@ -44,11 +45,11 @@ class ConversationControllerTest {
     private lateinit var chats: ChatRepository
 
     private fun TestScope.controller(): ConversationController {
-        chats = ChatRepository(tmp.newFolder("chats"))
+        chats = ChatRepository(tmp.newFolder("chats"), TestFiles)
         val deps = ConversationDeps(
             settings = settings,
             chats = chats,
-            memory = MemoryRepository(tmp.root.resolve("memory.json")),
+            memory = MemoryRepository(tmp.root.resolve("memory.json"), TestFiles),
             providers = { provider },
             actions = { a ->
                 actions += a

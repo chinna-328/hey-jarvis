@@ -7,6 +7,14 @@ class TextCollector(private val limit: Int = DEFAULT_LIMIT) {
 
     val full get() = sb.length >= limit
 
+    /** True once a password field was seen (its text is never collected). */
+    var sawPassword = false
+        private set
+
+    fun passwordField() {
+        sawPassword = true
+    }
+
     fun add(raw: CharSequence?) {
         val line = raw?.toString()?.replace(WHITESPACE, " ")?.trim().orEmpty()
         if (line.isEmpty() || line == last || full) return

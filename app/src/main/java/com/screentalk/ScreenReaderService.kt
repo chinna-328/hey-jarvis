@@ -21,6 +21,7 @@ import com.screentalk.ui.overlay.VoiceCard
 import com.screentalk.ui.photo.PhotoPickerActivity
 import com.screentalk.voice.VoiceIO
 import com.screentalk.wake.WakeWordService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -66,6 +67,7 @@ class ScreenReaderService : AccessibilityService() {
             )
         }
         instance = this
+        scope.launch(Dispatchers.IO) { c.retention.run() } // auto-delete old chats
         // Bring wake-word listening back after a reboot or app update.
         if (c.settings.wakeEnabled && !WakeWordService.isRunning) WakeWordService.start(this)
     }
@@ -83,10 +85,15 @@ class ScreenReaderService : AccessibilityService() {
         windows.suppressed = on
     }
 
-    /** Read the current screen (text + screenshot) without touching our own UI. */
+    /**
+     * Read the current screen (text + screenshot) without touching our own UI. Private apps aren't
+     * read at all, and codes and ID numbers are masked ([com.screentalk.capture.ScreenPrivacy]).
+     */
     suspend fun captureNow(): ScreenSnapshot {
+        val privacy = appContainer.screenPrivacy
         val t = ScreenCapture.readText(this)
-        return ScreenSnapshot(t.appName.orEmpty(), t.text, ScreenCapture.screenshot(this), t.packageName)
+        val shot = if (privacy.isPrivate(t.packageName) || t.passwordVisible) null else ScreenCapture.screenshot(this)
+        return privacy.protect(ScreenSnapshot(t.appName.orEmpty(), t.text, shot, t.packageName), t.passwordVisible)
     }
 
     private fun startVoice(fromWake: Boolean) {

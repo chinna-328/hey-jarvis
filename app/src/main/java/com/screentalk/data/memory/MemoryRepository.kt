@@ -1,6 +1,7 @@
 package com.screentalk.data.memory
 
 import com.screentalk.core.AppLog
+import com.screentalk.core.crypto.EncryptedFiles
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -8,8 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONException
 
-/** Facts Jarvis remembers about the user, saved in [file] (only on this phone). */
-class MemoryRepository(private val file: File) {
+/** Facts Jarvis remembers about the user, saved encrypted in [file] (only on this phone). */
+class MemoryRepository(private val file: File, private val files: EncryptedFiles) {
     private val list = MemoryList(read())
     private val _facts = MutableStateFlow(list.all)
 
@@ -37,7 +38,8 @@ class MemoryRepository(private val file: File) {
         if (!file.exists()) {
             emptyList()
         } else {
-            val arr = JSONArray(file.readText())
+            val arr = JSONArray(files.readText(file))
+            if (files.migrate(file)) AppLog.i("Encrypted memory")
             (0 until arr.length()).map(arr::getString)
         }
     } catch (e: JSONException) {
@@ -51,7 +53,7 @@ class MemoryRepository(private val file: File) {
     private fun save() {
         _facts.value = list.all
         try {
-            file.writeText(JSONArray(list.all).toString())
+            files.writeText(file, JSONArray(list.all).toString())
         } catch (e: IOException) {
             AppLog.w("Couldn't save memory", e)
         }

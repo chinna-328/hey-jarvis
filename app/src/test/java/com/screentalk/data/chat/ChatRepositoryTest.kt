@@ -1,5 +1,6 @@
 package com.screentalk.data.chat
 
+import com.screentalk.testing.TestFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,7 +36,7 @@ class ChatRepositoryTest {
 
     @Test
     fun saveListLoadDeleteRoundTrip() {
-        val repo = ChatRepository(tmp.root)
+        val repo = ChatRepository(tmp.root, TestFiles)
         repo.save(a)
         repo.save(b)
         assertEquals(listOf("b", "a"), repo.chats.value.map { it.id }) // newest first
@@ -52,16 +53,37 @@ class ChatRepositoryTest {
     }
 
     @Test
+    fun chatsFromOlderVersionsAreEncryptedOnLoad() {
+        tmp.root.resolve("a.json").writeText(ChatJson.write(a)) // plain JSON, as v1.4 saved it
+        tmp.newFolder("img").resolve("p.jpg").writeBytes(byteArrayOf(1, 2, 3))
+        val repo = ChatRepository(tmp.root, TestFiles)
+        assertEquals(a, repo.load("a"))
+        assertTrue(TestFiles.isEncrypted(tmp.root.resolve("a.json")))
+        assertTrue(TestFiles.isEncrypted(tmp.root.resolve("img/p.jpg")))
+        assertEquals(listOf<Byte>(1, 2, 3), repo.loadImage("p.jpg")!!.toList())
+    }
+
+    @Test
+    fun deleteOlderThanKeepsRecentChats() {
+        val repo = ChatRepository(tmp.root, TestFiles)
+        repo.save(a) // updated 2_000
+        repo.save(b) // updated 4_000
+        assertEquals(1, repo.deleteOlderThan(3_000))
+        assertEquals(listOf("b"), repo.chats.value.map { it.id })
+        assertNull(ChatRepository(tmp.root, TestFiles).load("a"))
+    }
+
+    @Test
     fun reloadsFromDiskAndSkipsBrokenFiles() {
-        ChatRepository(tmp.root).save(a)
+        ChatRepository(tmp.root, TestFiles).save(a)
         tmp.newFile("broken.json").writeText("{not json")
-        val fresh = ChatRepository(tmp.root)
+        val fresh = ChatRepository(tmp.root, TestFiles)
         assertEquals(listOf("a"), fresh.chats.value.map { it.id })
     }
 
     @Test
     fun searchLooksInsideMessages() {
-        val repo = ChatRepository(tmp.root)
+        val repo = ChatRepository(tmp.root, TestFiles)
         repo.save(a)
         repo.save(b)
         assertEquals(listOf("a"), repo.search("delhi").map { it.id })
@@ -72,7 +94,7 @@ class ChatRepositoryTest {
 
     @Test
     fun photosAreDeletedWithTheirChat() {
-        val repo = ChatRepository(tmp.root)
+        val repo = ChatRepository(tmp.root, TestFiles)
         val name = repo.saveImage(byteArrayOf(1, 2, 3))!!
         repo.save(a.copy(messages = a.messages + StoredMessage(true, "photo", false, false, 3_000, image = name)))
         assertEquals(3, repo.loadImage(name)?.size)

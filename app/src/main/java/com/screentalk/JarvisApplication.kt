@@ -12,6 +12,7 @@ class JarvisApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        Thread({ container.retention.run() }, "auto-delete").start()
     }
 }
 

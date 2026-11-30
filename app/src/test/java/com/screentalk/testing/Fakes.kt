@@ -2,7 +2,10 @@ package com.screentalk.testing
 
 import android.content.SharedPreferences
 import com.screentalk.core.StringResolver
+import com.screentalk.core.crypto.AesGcmCipher
+import com.screentalk.core.crypto.EncryptedFiles
 import com.screentalk.data.settings.SecretStore
+import javax.crypto.KeyGenerator
 
 /** Plain-map [SharedPreferences] for JVM tests. */
 class InMemoryPrefs : SharedPreferences {
@@ -78,3 +81,6 @@ object FakeStrings : StringResolver {
 
     fun of(id: Int, vararg args: Any) = get(id, *args)
 }
+
+/** Real AES-256-GCM with a software key (the Android Keystore isn't available on the JVM). */
+val TestFiles = EncryptedFiles(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().let { key -> AesGcmCipher { key } })

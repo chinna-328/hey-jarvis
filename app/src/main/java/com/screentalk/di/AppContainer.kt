@@ -3,13 +3,18 @@ package com.screentalk.di
 import android.content.Context
 import com.screentalk.actions.ActionExecutor
 import com.screentalk.actions.PhoneActions
+import com.screentalk.capture.ScreenPrivacy
 import com.screentalk.core.AndroidStrings
 import com.screentalk.core.StringResolver
 import com.screentalk.core.SystemStatus
+import com.screentalk.core.crypto.EncryptedFiles
+import com.screentalk.core.crypto.KeystoreDataCipher
 import com.screentalk.data.chat.ChatRepository
 import com.screentalk.data.memory.MemoryRepository
+import com.screentalk.data.retention.Retention
 import com.screentalk.data.settings.SettingsRepository
 import com.screentalk.llm.LlmProviderFactory
+import com.screentalk.ui.lock.AppLockState
 import java.io.File
 
 /**
@@ -21,9 +26,15 @@ class AppContainer(context: Context) {
 
     val strings: StringResolver = AndroidStrings(app)
     val settings = SettingsRepository(app)
-    val chats = ChatRepository(File(app.filesDir, "chats"))
-    val memory = MemoryRepository(File(app.filesDir, "memory.json"))
+
+    /** Everything Jarvis stores about the user goes through this (AES-256, Keystore key). */
+    val files = EncryptedFiles(KeystoreDataCipher)
+    val chats = ChatRepository(File(app.filesDir, "chats"), files)
+    val memory = MemoryRepository(File(app.filesDir, "memory.json"), files)
     val providers = LlmProviderFactory(settings)
     val actions: ActionExecutor = PhoneActions(app, memory, strings)
     val systemStatus = SystemStatus(app)
+    val screenPrivacy = ScreenPrivacy(settings, strings)
+    val retention = Retention(settings, chats)
+    val appLock = AppLockState()
 }

@@ -8,6 +8,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.screentalk.R
 import com.screentalk.core.AndroidStrings
+import com.screentalk.core.crypto.EncryptedFiles
+import com.screentalk.core.crypto.KeystoreDataCipher
 import com.screentalk.data.memory.MemoryRepository
 import java.io.File
 import java.util.Calendar
@@ -33,7 +35,7 @@ class PhoneActionsTest {
 
     @Test
     fun runsActions() {
-        val memory = MemoryRepository(File(ctx.cacheDir, "test-memory.json").apply { delete() })
+        val memory = MemoryRepository(File(ctx.cacheDir, "test-memory.json").apply { delete() }, EncryptedFiles(KeystoreDataCipher))
         val a = PhoneActions(ctx, memory, AndroidStrings(ctx))
         val alarm = a.run(PhoneAction.SetAlarm(7, 5, "Test"))
         assertTrue(alarm.message, alarm.ok)
@@ -49,7 +51,7 @@ class PhoneActionsTest {
 
     @Test
     fun remembersAndForgets() {
-        val memory = MemoryRepository(File(ctx.cacheDir, "test-memory.json").apply { delete() })
+        val memory = MemoryRepository(File(ctx.cacheDir, "test-memory.json").apply { delete() }, EncryptedFiles(KeystoreDataCipher))
         val a = PhoneActions(ctx, memory, AndroidStrings(ctx))
         assertTrue(a.run(PhoneAction.Remember("Likes tea")).ok)
         assertEquals(listOf("Likes tea"), memory.facts.value)

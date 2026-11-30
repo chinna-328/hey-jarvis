@@ -246,12 +246,36 @@
     <string name="perm_assistant">Default assistant (optional)</string>
     <string name="perm_assistant_detail">Long-press home to open Jarvis</string>
 
-    <string name="settings_data">Data &amp; privacy</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="privacy_lock">Lock Jarvis</string>
+    <string name="privacy_lock_detail">Ask for fingerprint, face or PIN to open chats and settings. Also hides Jarvis from screenshots.</string>
+    <string name="privacy_lock_unavailable">Set a screen lock on your phone first.</string>
+    <string name="privacy_apps">Apps Jarvis never reads</string>
+    <string name="privacy_apps_detail">Banking, UPI, password and authenticator apps are never read or sent. Tap to add more.</string>
+    <plurals name="privacy_apps_extra">
+        <item quantity="one">Banking, UPI and password apps, plus %d app you added</item>
+        <item quantity="other">Banking, UPI and password apps, plus %d apps you added</item>
+    </plurals>
+    <string name="privacy_apps_builtin">Always private</string>
+    <string name="privacy_masking">OTPs, card numbers, CVVs, Aadhaar, PAN and UPI IDs are replaced with [hidden] before anything is sent to the AI. If a password field is on screen, no screenshot is sent.</string>
+    <string name="privacy_retention">Auto-delete chats</string>
+    <string name="privacy_retention_never">Keep until I delete them</string>
+    <plurals name="privacy_retention_days">
+        <item quantity="one">After %d day</item>
+        <item quantity="other">After %d days</item>
+    </plurals>
+    <string name="privacy_retention_detail">Chats and their photos older than this are deleted from this phone.</string>
+    <string name="privacy_screen_hidden">(%s is a private app. Jarvis did not read this screen and nothing from it was sent. Tell the user you can’t see private apps like banking or password apps.)</string>
+    <string name="lock_title">Jarvis is locked</string>
+    <string name="lock_subtitle">Use your fingerprint, face or PIN to open your chats.</string>
+    <string name="lock_unlock">Unlock</string>
+
+    <string name="settings_data">Data</string>
     <string name="data_clear_history">Clear chat history</string>
     <string name="data_clear_history_detail">Delete all saved chats from this phone</string>
     <string name="data_clear_title">Clear chat history?</string>
     <string name="data_clear_text">All saved chats will be deleted. This can’t be undone.</string>
-    <string name="data_privacy">The screen is read only when you call Jarvis; its text and a screenshot go with your question to %s. Chats are saved only on this phone, without screen contents. API keys are encrypted.</string>
+    <string name="data_privacy">The screen is read only when you call Jarvis; its text and a screenshot go with your question to %s. Chats, photos and memory are saved only on this phone, encrypted with AES-256 using a key kept in the phone’s secure hardware. Screen contents are never saved. API keys are encrypted too.</string>
 
     <!-- Number formats -->
     <string name="percent">%d%%</string>
