@@ -35,6 +35,8 @@ data class SettingsUiState(
     val customPhrase: String = "",
     val unknownWords: List<String> = emptyList(),
     val sensitivity: Float = 0.6f,
+    /** Set when "Tune for my voice" just finished. */
+    val tunedSensitivity: Float? = null,
     val speechModel: ModelDownload = ModelDownload(),
     val silenceSec: Float = 3f,
     val speakAnswers: Boolean = true,

@@ -25,7 +25,9 @@ import com.screentalk.llm.ScreenSnapshot
 import com.screentalk.llm.errorDetail
 import com.screentalk.llm.friendlyError
 import com.screentalk.voice.VoiceIO
+import com.screentalk.wake.TuneProgress
 import com.screentalk.wake.VoskModel
+import com.screentalk.wake.WakeMeter
 import com.screentalk.wake.WakeWordService
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -57,8 +59,15 @@ class SettingsViewModel(
     private var phraseJob: Job? = null
     private var testJob: Job? = null
 
+    /** Live wake-word score for the Settings meter (0..1). */
+    val wakeScore: StateFlow<Float> = WakeMeter.score
+
+    /** The "Tune for my voice" session. */
+    val tune: StateFlow<TuneProgress> = WakeMeter.tune
+
     init {
         viewModelScope.launch { memory.facts.collect { facts -> _state.update { it.copy(memory = facts) } } }
+        viewModelScope.launch { WakeMeter.tune.collect { t -> t.threshold?.let(::applyTune) } }
         refreshVoices()
     }
 
@@ -200,6 +209,22 @@ class SettingsViewModel(
         restartWake()
     }
 
+    /** Start "say the wake word 3 times"; the result sets the sensitivity. */
+    fun startTune() {
+        _state.update { it.copy(tunedSensitivity = null) }
+        WakeMeter.startTune(minThreshold = SENSITIVITY_SUM - MAX_SENSITIVITY, maxThreshold = SENSITIVITY_SUM - MIN_SENSITIVITY)
+    }
+
+    fun cancelTune() = WakeMeter.cancelTune()
+
+    private fun applyTune(threshold: Float) {
+        WakeMeter.cancelTune()
+        settings.wakeThreshold = threshold
+        val sensitivity = SENSITIVITY_SUM - settings.wakeThreshold
+        _state.update { it.copy(sensitivity = sensitivity, tunedSensitivity = sensitivity) }
+        restartWake()
+    }
+
     fun downloadSpeechModel() {
         _state.update { it.copy(speechModel = ModelDownload(progress = 0f)) }
         viewModelScope.launch {
@@ -322,11 +347,14 @@ class SettingsViewModel(
 
     override fun onCleared() {
         voice.release()
+        WakeMeter.cancelTune()
     }
 
     companion object {
         private const val TEST_PROMPT = "Reply with just: Connected."
-        private const val SENSITIVITY_SUM = 1.1f
+        const val SENSITIVITY_SUM = 1.1f
+        const val MIN_SENSITIVITY = 0.3f
+        const val MAX_SENSITIVITY = 0.8f
         private const val MS_PER_S = 1000f
         private const val PHRASE_DEBOUNCE_MS = 1_200L
         private const val WAKE_POLLS = 10

@@ -191,6 +191,13 @@
     <string name="wake_model_download">Download (40 MB)</string>
     <string name="wake_sensitivity">Sensitivity</string>
     <string name="wake_sensitivity_detail">Higher hears you more easily but may wake up by mistake.</string>
+    <string name="wake_test_title">Test and tune</string>
+    <string name="wake_test_detail">Say the wake word and watch the bar. When it fills past the mark, Jarvis wakes up.</string>
+    <string name="wake_test_level">Heard: %d%%</string>
+    <string name="wake_tune_start">Tune for my voice</string>
+    <string name="wake_tune_prompt">Say “%1$s” %2$d times, with a pause between each. Heard %3$d so far.</string>
+    <string name="wake_tune_cancel">Cancel</string>
+    <string name="wake_tune_done">Tuned for your voice: sensitivity set to %d%%.</string>
 
     <string name="settings_voice">Voice</string>
     <string name="voice_silence">Send after silence</string>

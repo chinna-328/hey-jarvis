@@ -70,11 +70,52 @@ class WakeWordDetectorTest {
         assertTrue("other speech should not fire", !no)
     }
 
+    /** The full pipeline (gain + smoothed trigger) hears a quiet "Hey Jarvis" the first time. */
+    @Test
+    fun quietHeyJarvisFiresFirstTime() {
+        for (volume in listOf(1f, QUIET)) {
+            val audio = scaled(speech("Hey Jarvis"), volume)
+            val plain = maxScore(audio)
+            val fired = presetFires(audio)
+            Log.i(TAG, "volume $volume: plain max=$plain, pipeline fired=$fired")
+            assertTrue("'Hey Jarvis' at volume $volume should fire on the first try", fired)
+        }
+    }
+
+    @Test
+    fun pipelineIgnoresOtherSpeechAtAnyVolume() {
+        for (phrase in listOf("Good morning everyone", "What is on my screen", "Hey Siri", "Harvest time", "Hey there Jarvis is a name")) {
+            for (volume in listOf(1f, QUIET)) {
+                val fired = presetFires(scaled(speech(phrase), volume))
+                Log.i(TAG, "'$phrase' at $volume fired=$fired")
+                if (phrase.startsWith("Hey there")) continue // contains the name; only logged
+                assertTrue("'$phrase' at $volume falsely fired", !fired)
+            }
+        }
+    }
+
     @Test
     fun silenceDoesNotTrigger() {
         val s = maxScore(ShortArray(16_000 * 3))
         Log.i(TAG, "silence max=$s")
         assertTrue(s < 0.1f)
+    }
+
+    private fun scaled(audio: ShortArray, volume: Float) = ShortArray(audio.size) { (audio[it] * volume).toInt().toShort() }
+
+    /** Runs [audio] through [PresetDetector] as the listener does; true if it fired. */
+    private fun presetFires(audio: ShortArray): Boolean {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        PresetDetector(WakeWordDetector(ctx), threshold = 0.5f).use { d ->
+            val padded = ShortArray(16_000) + audio + ShortArray(16_000)
+            var fired = false
+            var i = 0
+            while (i + WakeWordDetector.CHUNK <= padded.size) {
+                if (d.hears(padded.copyOfRange(i, i + WakeWordDetector.CHUNK))) fired = true
+                i += WakeWordDetector.CHUNK
+            }
+            return fired
+        }
     }
 
     private fun maxScore(audio: ShortArray, model: String = "hey_jarvis_v0.1.onnx"): Float {
@@ -144,6 +185,7 @@ class WakeWordDetectorTest {
 
     companion object {
         private const val TAG = "WakeWordTest"
+        private const val QUIET = 0.25f // −12 dB
         private lateinit var tts: TextToSpeech
 
         @JvmStatic

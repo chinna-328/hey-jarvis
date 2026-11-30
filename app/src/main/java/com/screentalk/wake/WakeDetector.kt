@@ -15,6 +15,9 @@ interface WakeDetector : AutoCloseable {
     /** Ignore what's still in the buffer right after a detection. */
     fun suppress()
 
+    /** Score of the last chunk (0..1), or null for detectors without one. */
+    val lastScore: Float? get() = null
+
     companion object {
         /** The detector for the user's chosen wake word. */
         fun create(context: Context, settings: SettingsRepository): WakeDetector {
@@ -30,10 +33,36 @@ interface WakeDetector : AutoCloseable {
     }
 }
 
-/** A ready-made openWakeWord model with a score threshold. */
-class PresetDetector(private val d: WakeWordDetector, private val threshold: Float) : WakeDetector {
-    override fun hears(chunk: ShortArray) = d.process(chunk) >= threshold
-    override fun reset() = d.reset()
-    override fun suppress() = d.suppress()
+/**
+ * A ready-made openWakeWord model: quiet input is boosted ([InputGain]) and scores go through
+ * [WakeTrigger], so a normal "Hey Jarvis" fires the first time.
+ */
+class PresetDetector(
+    private val d: WakeWordDetector,
+    threshold: Float,
+    private val gain: InputGain = InputGain(),
+    private val trigger: WakeTrigger = WakeTrigger(threshold)
+) : WakeDetector {
+    override var lastScore: Float? = 0f
+        private set
+
+    override fun hears(chunk: ShortArray): Boolean {
+        gain.apply(chunk)
+        val score = d.process(chunk)
+        lastScore = score
+        return trigger.update(score)
+    }
+
+    override fun reset() {
+        d.reset()
+        gain.reset()
+        trigger.reset()
+    }
+
+    override fun suppress() {
+        d.suppress()
+        trigger.reset()
+    }
+
     override fun close() = d.close()
 }
