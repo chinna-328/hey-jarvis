@@ -1,0 +1,15 @@
+.git
+.gradle
+.kotlin
+.idea
+build
+app/build
+*.apk
+*.aab
+*.pdf
+local.properties
+keystore.properties
+secrets.properties
+*.jks
+*.keystore
+.env

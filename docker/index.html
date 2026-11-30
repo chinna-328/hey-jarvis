@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis for Android</title>
+<style>
+  :root { --bg: #F6F5F1; --ink: #12161F; --muted: #4A5160; --card: #FDFCF9; --line: #E2DFD6; --blue: #3B55E6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12161F; --ink: #F6F5F1; --muted: #B9C0D0; --card: #1C2230; --line: #2A3242; --blue: #7A8EFF; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: 44px; margin: 0 0 8px; letter-spacing: -1px; }
+  p.lead { color: var(--muted); margin: 0 0 28px; font-size: 19px; }
+  a.btn { display: inline-block; background: var(--blue); color: #fff; text-decoration: none; padding: 14px 24px; border-radius: 999px; font-weight: 600; font-size: 18px; }
+  ol { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px 24px 24px 48px; margin: 32px 0 20px; }
+  li { margin: 8px 0; }
+  .note { color: var(--muted); font-size: 15px; }
+  h2 { font-size: 22px; margin: 36px 0 12px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  figure { margin: 0; }
+  figure img { width: 100%; border-radius: 14px; border: 1px solid var(--line); display: block; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  code { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Jarvis</h1>
+  <p class="lead">The voice assistant that sees your screen, answers out loud and gets things done. Android 11 or newer.</p>
+  <a class="btn" href="jarvis.apk" download>Download Jarvis for Android</a>
+  <ol>
+    <li>Open this page on your Android phone and tap <b>Download</b>. Allow installs from your browser when asked.</li>
+    <li>Open the downloaded file and tap <b>Install</b>.</li>
+    <li>In Jarvis, open <b>Settings → AI provider</b> and paste a Gemini, Claude or ChatGPT key. Without a key, offline commands like “open WhatsApp” or “set an alarm for 7” still work.</li>
+    <li>Turn on <b>Screen access</b> (Accessibility → Jarvis) so it can read your screen. On Android 13+, you may first need <i>App info → ⋮ → Allow restricted settings</i>.</li>
+  </ol>
+  <h2>Jarvis running on a phone</h2>
+  <div class="shots">
+    <figure><img src="screen-chats.jpg" alt="Jarvis home with chat history"><figcaption>Chats and menu</figcaption></figure>
+    <figure><img src="screen-summary.jpg" alt="Jarvis summarising a news page out loud"><figcaption>“Summarise the screen”</figcaption></figure>
+    <figure><img src="screen-alarm.jpg" alt="Jarvis setting an alarm by voice"><figcaption>“Set an alarm for 10 pm”</figcaption></figure>
+    <figure><img src="screen-youtube.jpg" alt="Jarvis opening YouTube from a Hindi command"><figcaption>“YouTube khol ke Hindi song search karo”</figcaption></figure>
+  </div>
+  <p class="note">On a phone on the same Wi-Fi, open <code>http://&lt;this-computer's-IP&gt;:8080</code> to get here. No API key is needed to start: offline commands work, and questions for the AI say “Add your API key in Jarvis settings first” until you add one.</p>
+</main>
+</body>
+</html>

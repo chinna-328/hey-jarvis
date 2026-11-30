@@ -19,3 +19,6 @@ local.properties
 *.keystore
 keystore.properties
 secrets.properties
+
+# Local Docker settings (copy of .env.example)
+.env

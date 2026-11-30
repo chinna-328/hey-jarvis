@@ -19,6 +19,54 @@ can carry out simple phone actions.
 - **Photos:** take or pick a photo and ask about it.
 - **Your choice of AI:** Claude, Gemini or ChatGPT with your own API key.
 
+## Quick start with Docker
+
+```bash
+git clone https://github.com/chinna-328/hey-jarvis.git && cd hey-jarvis
+cp .env.example .env        # optional: change the port or CPU types
+docker compose up --build
+```
+
+`docker compose up` builds the Android app inside Docker (JDK 21 + Android SDK, nothing to
+install on your computer) and starts a small web page that serves it:
+
+- On this computer, open **http://localhost:8080**.
+- On an Android phone on the same Wi-Fi, open **http://&lt;this-computer's-IP&gt;:8080**, tap
+  **Download** and install. Works the same from Linux, macOS or Windows.
+
+The first build downloads the Android SDK and libraries and takes about 10–15 minutes; later
+builds are cached. Stop it with `docker compose down`. A ready-made APK is also attached to the
+repository's **Releases** page.
+
+## Environment variables
+
+All optional; set them in `.env` (copy [`.env.example`](.env.example)). None of them are secrets.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `WEB_PORT` | `8080` | Port of the download page (`http://localhost:WEB_PORT`). |
+| `ABIS` | `arm64-v8a` | CPU types to build for. `arm64-v8a` covers real phones; use `arm64-v8a,x86_64` to also run on an emulator. |
+
+Release signing (not needed for Docker or debug builds) uses an optional, git-ignored
+`keystore.properties`; see [Build and run](#build-and-run).
+
+## API keys
+
+Jarvis starts and works **without any key**: offline commands (calls, messages, apps, alarms,
+timers, torch, volume, modes, maths, units, dates) run on the phone. For questions, the screen
+and photos, add a key for one AI provider:
+
+| Provider | Get a key | Where it goes |
+|---|---|---|
+| Google Gemini | https://aistudio.google.com/apikey | In the app: **Settings → AI provider → API key** |
+| Anthropic Claude | https://console.anthropic.com/settings/keys | Same |
+| OpenAI ChatGPT | https://platform.openai.com/api-keys | Same |
+
+Keys are typed into the app, stored encrypted on the phone (Android Keystore), and sent only to
+the provider you picked. They are **never** put in environment variables, Docker files or this
+repository. Debug builds (including the Docker build) also accept the key `test-fake-stream`,
+which streams a canned reply without calling any AI service, for demos.
+
 ## Requirements
 
 | | |
@@ -75,6 +123,7 @@ calling any AI service (useful for UI testing).
 - [Architecture](docs/ARCHITECTURE.md): layers, packages, data flow and design decisions
 - [Contributing](CONTRIBUTING.md): code style, tests, commits and review
 - [Changelog](CHANGELOG.md)
+- [Pitch deck (PDF)](Jarvis-Pitch-Deck.pdf)
 
 ## Privacy
 
