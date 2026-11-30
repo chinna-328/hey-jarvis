@@ -26,8 +26,8 @@ android {
         applicationId = "com.screentalk"
         minSdk = 30
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phones are arm64. Add the emulator ABI for local testing with: -Pabis=arm64-v8a,x86_64
         val abis = (project.findProperty("abis") as String? ?: "arm64-v8a").split(",")

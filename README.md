@@ -6,8 +6,14 @@ can carry out simple phone actions.
 
 - **Sees your screen:** text and a screenshot of the current app become the context.
 - **Talks as it thinks:** replies stream in and are spoken sentence by sentence; talk over it to interrupt.
-- **Does things:** alarms, timers, reminders, open apps, calls and messages (always stopping for
-  your tap), maps, music, flashlight, settings pages.
+- **Does things for you:** common commands run instantly and offline ("open YouTube and search
+  cricket", "call Mom", "alarm 7 am", "volume up", also in Hindi and Telugu). Calls and texts go
+  out after a 3-second chance to say "cancel".
+- **Messages and calls:** reads your messages and replies through each app's Reply button;
+  Busy, Driving, Meeting and Sleep modes auto-reply to calls and messages ("call twice if
+  urgent"); announces callers; answer or hang up by voice.
+- **Routines and a screen agent:** "good morning" runs several steps at once, and multi-step
+  tasks inside other apps are done by tapping and typing, with a "yes" before anything final.
 - **Remembers you:** facts you ask it to keep, stored only on the phone.
 - **Your language:** English and nine Indian languages, with a choice of voices.
 - **Photos:** take or pick a photo and ask about it.
@@ -49,6 +55,9 @@ Without it, release builds fall back to the debug key (fine for personal install
    On Android 13+, sideloaded apps may first need *App info → ⋮ → Allow restricted settings*.
 3. Optional: turn on the wake word, allow contacts (calls and messages by name), or make Jarvis
    the default assistant.
+4. Optional, **Settings → Automation**: allow calls and SMS, notification access (read and reply
+   to messages), the caller ID role (auto-reply to calls), and pick your car's Bluetooth or turn on
+   calendar meetings for automatic modes.
 
 Debug builds accept the API key `test-fake-stream`, which streams a canned reply without
 calling any AI service (useful for UI testing).
@@ -70,6 +79,14 @@ calling any AI service (useful for UI testing).
 ## Privacy
 
 The screen is read only when you call Jarvis. Its text and a screenshot are sent with your
-question to the AI provider you chose. Wake-word audio is processed on the phone. Chats, photos
-and memory are stored only on the phone and excluded from backups. API keys are encrypted with
-the Android Keystore. Calls and messages always stop at the dialer or message screen.
+question to the AI provider you chose, except in private apps (banking, UPI, password managers
+and any you add), which are never read; OTPs, card numbers, Aadhaar, PAN and UPI IDs are masked
+first. Wake-word audio and offline commands are processed on the phone. Chats, photos, memory,
+routines and the activity log are stored only on the phone, encrypted with AES-256 (Android
+Keystore), excluded from backups, and can be auto-deleted. An optional fingerprint lock protects
+the app. Calls and texts are announced with a chance to cancel (or can stop at the dialer), the
+screen agent asks before any final button, and everything Jarvis sends is listed under
+Settings → Automation.
+
+Google Play note: sending SMS, screening calls and answering calls are restricted permissions on
+Play. A Play build would turn off direct SMS and rely on notification replies.
