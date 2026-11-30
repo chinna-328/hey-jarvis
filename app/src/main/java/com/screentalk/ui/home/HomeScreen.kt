@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -65,13 +66,12 @@ import com.screentalk.R
 import com.screentalk.data.chat.ChatSummary
 import kotlinx.coroutines.launch
 
-/** Main screen: all past chats, newest first, with search. */
+/** All chats ("See all…" in the side menu): grouped by day, searchable, swipe to delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onOpenChat: (String) -> Unit,
-    onNewChat: () -> Unit,
-    onSettings: () -> Unit,
+    onBack: () -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,21 +95,15 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = { IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings_title)) } }
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onNewChat,
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(R.string.home_new_chat)) }
+                title = { Text(stringResource(R.string.chats_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back)) }
+                }
             )
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
-            if (state.setupMissing.isNotEmpty()) item("setup") { SetupCard(state.setupMissing, onSettings) }
             if (state.hasChats) {
                 item("search") { SearchField(query, viewModel::onQueryChange) }
                 if (state.noResults) item("noresults") { NoResults(query) }
@@ -120,34 +114,6 @@ fun HomeScreen(
                 item("h_$group") { GroupHeader(group) }
                 items(chats, key = { it.id }) { c -> ChatRow(c, onOpen = { onOpenChat(c.id) }, onDelete = { onDelete(c.id) }) }
             }
-        }
-    }
-}
-
-@Composable
-private fun SetupCard(missing: List<SetupStep>, onSettings: () -> Unit) {
-    val labels = missing.map {
-        stringResource(
-            when (it) {
-                SetupStep.API_KEY -> R.string.setup_api_key
-                SetupStep.MICROPHONE -> R.string.setup_microphone
-                SetupStep.SCREEN_ACCESS -> R.string.setup_screen_access
-            }
-        )
-    }
-    OutlinedCard(Modifier.fillMaxWidth().padding(16.dp).clickable(onClick = onSettings)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.WarningAmber, null, tint = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    labels.joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            TextButton(onClick = onSettings) { Text(stringResource(R.string.settings_title)) }
         }
     }
 }

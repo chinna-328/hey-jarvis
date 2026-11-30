@@ -72,6 +72,7 @@ class SettingsViewModel(
     }
 
     private fun load() = SettingsUiState(
+        userName = settings.userName,
         provider = settings.provider,
         apiKey = settings.activeKey(),
         model = settings.activeModel(),
@@ -112,6 +113,11 @@ class SettingsViewModel(
         notifications = status.notificationsGranted(),
         defaultAssistant = status.isDefaultAssistant()
     )
+
+    fun setUserName(name: String) {
+        settings.userName = name
+        _state.update { it.copy(userName = name) }
+    }
 
     // ---- AI provider
 

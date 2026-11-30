@@ -24,6 +24,7 @@ enum class Gender { FEMALE, MALE, UNKNOWN }
 data class ModelDownload(val ready: Boolean = false, val progress: Float? = null, val failed: Boolean = false)
 
 data class SettingsUiState(
+    val userName: String = "",
     val provider: Provider = Provider.GEMINI,
     val apiKey: String = "",
     val model: String = "",

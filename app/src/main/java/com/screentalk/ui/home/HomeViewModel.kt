@@ -35,6 +35,10 @@ enum class SetupStep { API_KEY, MICROPHONE, SCREEN_ACCESS }
 
 data class HomeUiState(
     val groups: List<Pair<DayGroup, List<ChatSummary>>> = emptyList(),
+    /** The newest chats, for the side menu. */
+    val recent: List<ChatSummary> = emptyList(),
+    /** The user's name, for the profile avatar. */
+    val profileName: String = "",
     val hasChats: Boolean = false,
     val noResults: Boolean = false,
     val setupMissing: List<SetupStep> = emptyList(),
@@ -62,6 +66,7 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = combine(results, setup) { (all, found), s ->
         s.copy(
             hasChats = all.isNotEmpty(),
+            recent = all.take(RECENT_COUNT),
             groups = if (found ==
                 null
             ) {
@@ -85,7 +90,8 @@ class HomeViewModel(
                 if (!status.micGranted()) add(SetupStep.MICROPHONE)
                 if (!status.screenAccessOn()) add(SetupStep.SCREEN_ACCESS)
             },
-            wakeLabel = settings.wakeLabel.takeIf { settings.wakeEnabled }
+            wakeLabel = settings.wakeLabel.takeIf { settings.wakeEnabled },
+            profileName = settings.userName
         )
     }
 
@@ -96,6 +102,7 @@ class HomeViewModel(
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 250L
+        const val RECENT_COUNT = 8
         private const val STOP_TIMEOUT_MS = 5_000L
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {

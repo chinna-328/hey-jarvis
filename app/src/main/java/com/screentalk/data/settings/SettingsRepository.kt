@@ -136,6 +136,11 @@ class SettingsRepository(
         get() = prefs.getFloat(KEY_PITCH, 1f)
         set(value) = prefs.edit { putFloat(KEY_PITCH, value.coerceIn(MIN_VOICE_SCALE, MAX_VOICE_SCALE)) }
 
+    /** The user's name, for the profile avatar's initials. */
+    var userName: String
+        get() = prefs.getString(KEY_USER_NAME, "").orEmpty()
+        set(value) = prefs.edit { putString(KEY_USER_NAME, value.trim().take(MAX_NAME)) }
+
     // ---- automation
 
     var confirmMode: ConfirmMode
@@ -242,6 +247,8 @@ class SettingsRepository(
         private const val KEY_RATE = "speech_rate"
         private const val KEY_PITCH = "speech_pitch"
         private const val KEY_APP_LOCK = "app_lock"
+        private const val KEY_USER_NAME = "user_name"
+        private const val MAX_NAME = 60
         private const val KEY_CONFIRM = "confirm_mode"
         private const val KEY_MODE = "mode"
         private const val KEY_DND_BY_JARVIS = "dnd_by_jarvis"
