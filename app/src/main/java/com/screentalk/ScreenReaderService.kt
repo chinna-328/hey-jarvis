@@ -256,6 +256,7 @@ class ScreenReaderService : AccessibilityService() {
             controller.micPressed() // chat is open: just listen there
             return
         }
+        appContainer.localModel.warmUp() // load the offline model while the user talks
         // Listen right away; the screen is captured meanwhile and only needed when the AI is asked.
         capturing = true
         controller.stop(notify = false)

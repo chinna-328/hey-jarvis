@@ -45,6 +45,7 @@ class ConversationControllerTest {
     private var actionResult: (PhoneAction) -> ActionResult = { a -> ActionResult(true, "done: ${a::class.simpleName}") }
     private var provider: LlmProvider? = null
     private var routine: com.screentalk.automation.Routine? = null
+    private var localReply: String? = null
     private lateinit var chats: ChatRepository
 
     private fun TestScope.controller(): ConversationController {
@@ -61,7 +62,15 @@ class ConversationControllerTest {
             strings = FakeStrings,
             mainThread = { it() },
             images = { _, _ -> null },
-            routines = { said -> routine?.takeIf { it.phrase == said } }
+            routines = { said -> routine?.takeIf { it.phrase == said } },
+            localIntent = com.screentalk.llm.LocalIntent(
+                { _, _ -> localReply },
+                object : com.screentalk.llm.ActionChecks {
+                    override fun contactExists(name: String) = name == "brother"
+
+                    override fun appExists(name: String) = false
+                }
+            )
         )
         return ConversationController(ConversationState(), speech, this, deps).also { it.startBlank() }
     }
@@ -200,6 +209,42 @@ class ConversationControllerTest {
 
         assertEquals(listOf(PhoneAction.Flashlight(true), PhoneAction.SetTimer(300, null)), actions)
         assertEquals(listOf("gym time", "done: Flashlight. done: SetTimer.", "Try jumping jacks."), c.state.messages.map { it.text })
+    }
+
+    @Test
+    fun exactAnswersStayOnThePhone() = runTest {
+        provider = ScriptedProvider(listOf("should not be asked"))
+        val c = controller()
+        c.send("what is 15% of 2400")
+        advanceUntilIdle()
+
+        val reply = c.state.messages.last()
+        assertEquals(FakeStrings.of(R.string.offline_number, "15% of 2400", "360") + ".", reply.text)
+        assertTrue(reply.onDevice)
+    }
+
+    @Test
+    fun offlineModelTurnsFreeFormCommandsIntoCheckedActions() = runTest {
+        provider = ScriptedProvider(listOf("cloud answer"))
+        localReply = """<action>{"type":"call","contact":"brother"}</action>"""
+        val c = controller()
+        c.send("can you ring my brother")
+        advanceUntilIdle() // the call's countdown passes in silence
+
+        assertEquals(listOf<PhoneAction>(PhoneAction.Call("brother")), actions)
+        assertTrue(c.state.messages.none { it.text == "cloud answer" })
+    }
+
+    @Test
+    fun doubtfulOfflineGuessesGoToTheCloud() = runTest {
+        provider = ScriptedProvider(listOf("Opening the pod bay doors is not possible."))
+        localReply = """<action>{"type":"call","contact":"HAL"}</action>""" // not a contact
+        val c = controller()
+        c.send("could you get HAL on the line and call him")
+        advanceUntilIdle()
+
+        assertTrue(actions.toString(), actions.isEmpty())
+        assertEquals("Opening the pod bay doors is not possible.", c.state.messages.last().text)
     }
 
     @Test

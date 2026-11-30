@@ -112,6 +112,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
+    implementation(libs.litertlm.android)
     implementation(libs.kotlinx.coroutines.android)
 
     // AI providers (official SDKs)

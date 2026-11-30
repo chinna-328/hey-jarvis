@@ -22,6 +22,7 @@ import com.screentalk.wake.WakeWordService
  * Owns the voice I/O for the screen; it's released when the screen leaves the back stack.
  */
 class ChatViewModel(
+    private val warmUp: () -> Unit,
     savedState: SavedStateHandle,
     private val chats: ChatRepository,
     private val voice: VoiceIO,
@@ -55,7 +56,10 @@ class ChatViewModel(
     }
 
     /** The in-app mic needs the microphone, so wake-word listening pauses while the chat is visible. */
-    fun onVisible() = WakeWordService.hold(WakeWordService.HOLD_APP_CHAT, true)
+    fun onVisible() {
+        WakeWordService.hold(WakeWordService.HOLD_APP_CHAT, true)
+        warmUp()
+    }
 
     fun onHidden() {
         controller.stop()
@@ -75,6 +79,7 @@ class ChatViewModel(
                 val app: Application = this[APPLICATION_KEY]!!
                 val c = app.appContainer
                 ChatViewModel(
+                    warmUp = c.localModel::warmUp,
                     savedState = createSavedStateHandle(),
                     chats = c.chats,
                     voice = VoiceIO(app, c.settings, c.strings),

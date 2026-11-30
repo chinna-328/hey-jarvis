@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.OfflineBolt
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Tune
@@ -116,6 +117,7 @@ fun SettingsScreen(
                 SettingsGroup(
                     listOfNotNull(
                         row(SettingsPage.VOICE, shown, onOpen) { RowIcon(Icons.Outlined.GraphicEq) },
+                        row(SettingsPage.OFFLINE, shown, onOpen) { RowIcon(Icons.Outlined.OfflineBolt) },
                         row(
                             SettingsPage.WAKE,
                             shown,

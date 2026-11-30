@@ -89,6 +89,11 @@ class SettingsRepository(
         get() = prefs.getBoolean(KEY_FAST, true)
         set(value) = prefs.edit { putBoolean(KEY_FAST, value) }
 
+    /** Allow the offline model download on mobile data (else Wi-Fi only). */
+    var modelOnMobileData: Boolean
+        get() = prefs.getBoolean(KEY_MODEL_MOBILE, false)
+        set(value) = prefs.edit { putBoolean(KEY_MODEL_MOBILE, value) }
+
     /** Silence (ms) after the last word before Jarvis sends what was said. */
     var silenceMs: Long
         get() = prefs.getLong(KEY_SILENCE, DEFAULT_SILENCE_MS)
@@ -262,6 +267,7 @@ class SettingsRepository(
         private const val KEY_APP_LOCK = "app_lock"
         private const val KEY_SMART_ENDPOINT = "smart_endpoint"
         private const val KEY_FAST = "fast_replies"
+        private const val KEY_MODEL_MOBILE = "model_mobile_data"
         private const val KEY_USER_NAME = "user_name"
         private const val MAX_NAME = 60
         private const val KEY_CONFIRM = "confirm_mode"

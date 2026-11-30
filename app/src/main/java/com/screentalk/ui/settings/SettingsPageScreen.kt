@@ -60,6 +60,8 @@ fun SettingsPageScreen(page: SettingsPage, onBack: () -> Unit, vm: SettingsViewM
                         ConversationSection(state, vm)
                     }
 
+                    SettingsPage.OFFLINE -> OfflineSection()
+
                     SettingsPage.WAKE -> WakeWordSection(state, vm, requests.wake)
 
                     SettingsPage.MEMORY -> MemorySection(state, vm)

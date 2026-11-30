@@ -20,6 +20,7 @@ import com.screentalk.data.settings.SettingsRepository
 import com.screentalk.llm.Answer
 import com.screentalk.llm.AnswerText
 import com.screentalk.llm.LlmProvider
+import com.screentalk.llm.LocalIntent
 import com.screentalk.llm.Prompts
 import com.screentalk.llm.ProviderSource
 import com.screentalk.llm.RequestContext
@@ -36,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything a [ConversationController] needs, grouped to keep its constructor small. */
 class ConversationDeps(
@@ -47,7 +49,9 @@ class ConversationDeps(
     val strings: StringResolver,
     val mainThread: MainThread = AndroidMainThread,
     val images: ImageDecoder = AndroidImageDecoder,
-    val routines: RoutineSource = RoutineSource { null }
+    val routines: RoutineSource = RoutineSource { null },
+    /** The offline model that turns free-form commands into actions; null when it isn't installed. */
+    val localIntent: LocalIntent? = null
 )
 
 /**
@@ -277,11 +281,52 @@ class ConversationController(
         if (routine != null) return runRoutine(routine, provider)
         if (photo == null && runCommand(question, offlineOnly = provider == null)) return
         if (photo == null && answerOffline(question)) return
-        if (provider == null) {
-            showError(strings.get(R.string.conv_add_key, settings.provider.label))
+        val local = deps.localIntent
+        if (photo == null && local != null && LocalIntent.looksLikeCommand(question)) {
+            tryLocalIntent(question, local) { askAiOrExplain(screen, question, photo, provider) }
             return
         }
-        askAi(screen, question, photo, provider)
+        askAiOrExplain(screen, question, photo, provider)
+    }
+
+    private fun askAiOrExplain(screen: ScreenSnapshot, question: String, photo: ByteArray?, provider: LlmProvider?) {
+        if (provider ==
+            null
+        ) {
+            showError(strings.get(R.string.conv_add_key, settings.provider.label))
+        } else {
+            askAi(screen, question, photo, provider)
+        }
+    }
+
+    /**
+     * Lets the offline model turn a free-form command into a checked action ([LocalIntent]); if it
+     * can't, [otherwise] sends the request to the cloud AI as usual.
+     */
+    private fun tryLocalIntent(question: String, local: LocalIntent, otherwise: () -> Unit) {
+        setPhase(Phase.THINKING)
+        job?.cancel()
+        job = scope.launch {
+            val action = try {
+                withTimeoutOrNull(LOCAL_TIMEOUT_MS) { local.resolve(question) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+                null // any model failure just means the cloud AI answers instead (LiteRtModel logs it)
+            }
+            deps.mainThread.post {
+                when {
+                    !active -> Unit
+
+                    action != null -> runActions(question, listOf(action), offlineOnly = false) || run {
+                        otherwise()
+                        true
+                    }
+
+                    else -> otherwise()
+                }
+            }
+        }
     }
 
     /** Streams the AI's answer to [question] (the user's message is already shown). */
@@ -316,6 +361,11 @@ class ConversationController(
      */
     private fun runCommand(question: String, offlineOnly: Boolean): Boolean {
         val actions = CommandRules.match(question) ?: return false
+        return runActions(question, actions, offlineOnly)
+    }
+
+    /** Runs actions found on the phone; false to let the AI answer instead (they named nothing real). */
+    private fun runActions(question: String, actions: List<PhoneAction>, offlineOnly: Boolean): Boolean {
         val (gated, now) = actions.partition { it.needsConfirm }
         val results = now.map(deps.actions::run)
         val misheard = results.isNotEmpty() && results.all { it.retryWithAi } // e.g. "open the pod bay doors"
@@ -480,5 +530,8 @@ class ConversationController(
     private companion object {
         const val SCREEN_THUMB_SAMPLE = 4
         const val PHOTO_THUMB_SAMPLE = 2
+
+        /** If the offline model needs longer (still loading), the cloud AI answers instead. */
+        const val LOCAL_TIMEOUT_MS = 2_500L
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.screentalk.ScreenReaderService
 import com.screentalk.actions.ActionDeps
 import com.screentalk.actions.ActionExecutor
+import com.screentalk.actions.DeviceActionChecks
 import com.screentalk.actions.PhoneActions
 import com.screentalk.automation.AutoReplier
 import com.screentalk.automation.BusyPolicy
@@ -23,12 +24,18 @@ import com.screentalk.core.crypto.KeystoreDataCipher
 import com.screentalk.data.activity.ActivityLog
 import com.screentalk.data.chat.ChatRepository
 import com.screentalk.data.memory.MemoryRepository
+import com.screentalk.data.models.LocalModelRepository
 import com.screentalk.data.retention.Retention
 import com.screentalk.data.settings.SettingsRepository
+import com.screentalk.llm.LiteRtModel
 import com.screentalk.llm.LlmProviderFactory
+import com.screentalk.llm.LocalIntent
 import com.screentalk.notify.MessageInbox
 import com.screentalk.ui.lock.AppLockState
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Manual dependency injection: the app's long-lived objects, created once per process.
@@ -36,6 +43,9 @@ import java.io.File
  */
 class AppContainer(context: Context) {
     private val app = context.applicationContext
+
+    /** Work that should outlive a screen, like the offline model download. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val strings: StringResolver = AndroidStrings(app)
     val settings = SettingsRepository(app)
@@ -60,6 +70,9 @@ class AppContainer(context: Context) {
     val autoReplier = AutoReplier(settings, modes, busyPolicy, activity, strings, modeNotifier)
     val calls = CallAssistant(app, settings, modes, busyPolicy, autoReplier, activity)
     val calendarTrigger = CalendarTrigger(app, settings, modes)
+    val localModels = LocalModelRepository(File(app.filesDir, "models"))
+    val localModel = LiteRtModel(localModels, app.cacheDir)
+    private val localIntent = LocalIntent(localModel, DeviceActionChecks(app))
     val routines = RoutineRepository(File(app.filesDir, "routines.json"), files, DefaultRoutines.create(strings))
 
     val actions: ActionExecutor = PhoneActions(
@@ -74,7 +87,16 @@ class AppContainer(context: Context) {
     val appLock = AppLockState()
 
     /** What a conversation needs (overlay, assistant and in-app chats share these). */
-    fun conversationDeps() = ConversationDeps(settings, chats, memory, providers, actions, strings, routines = routines)
+    fun conversationDeps() = ConversationDeps(
+        settings,
+        chats,
+        memory,
+        providers,
+        actions,
+        strings,
+        routines = routines,
+        localIntent = localIntent
+    )
 }
 
 /** [ScreenTasks] through the running accessibility service. */

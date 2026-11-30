@@ -31,3 +31,7 @@
 -keep class * implements com.sun.jna.** { *; }
 -keep class org.vosk.** { *; }
 -dontwarn java.awt.**
+
+# LiteRT-LM (offline model): its Kotlin classes are created and called from native code (JNI)
+# and it ships no shrinker rules.
+-keep class com.google.ai.edge.litertlm.** { *; }

@@ -9,6 +9,7 @@ enum class SettingsPage(@param:StringRes val title: Int, @param:StringRes val ke
     PROVIDER(R.string.settings_ai, R.string.kw_provider),
     AUTOMATION(R.string.automation_title, R.string.kw_automation),
     VOICE(R.string.page_voice, R.string.kw_voice),
+    OFFLINE(R.string.page_offline, R.string.kw_offline),
     WAKE(R.string.settings_wake, R.string.kw_wake),
     MEMORY(R.string.settings_memory, R.string.kw_memory),
     PERMISSIONS(R.string.settings_permissions, R.string.kw_permissions),
