@@ -187,6 +187,7 @@ class ScreenReaderService : AccessibilityService() {
         windows.showCard {
             VoiceCard(
                 state = state,
+                onConfirm = controller::answerConfirm,
                 onExpand = {
                     hideCard(now = true)
                     showSheet()
@@ -217,7 +218,13 @@ class ScreenReaderService : AccessibilityService() {
         windows.showSheet(onBack = ::closeSheet) {
             ChatSheet(
                 state = state,
-                input = InputActions(controller::send, controller::micPressed, ::pickPhoto, controller::clearPhoto),
+                input = InputActions(
+                    controller::send,
+                    controller::micPressed,
+                    ::pickPhoto,
+                    controller::clearPhoto,
+                    controller::answerConfirm
+                ),
                 actions = SheetActions(
                     onClose = ::closeSheet,
                     onRescan = ::openFreshChat,

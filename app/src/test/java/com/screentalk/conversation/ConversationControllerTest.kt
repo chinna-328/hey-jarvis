@@ -5,6 +5,7 @@ import com.screentalk.actions.ActionResult
 import com.screentalk.actions.PhoneAction
 import com.screentalk.data.chat.ChatRepository
 import com.screentalk.data.memory.MemoryRepository
+import com.screentalk.data.settings.ConfirmMode
 import com.screentalk.data.settings.Provider
 import com.screentalk.data.settings.SettingsRepository
 import com.screentalk.llm.Answer
@@ -41,6 +42,7 @@ class ConversationControllerTest {
     }
     private val speech = FakeSpeech()
     private val actions = mutableListOf<PhoneAction>()
+    private var actionResult: (PhoneAction) -> ActionResult = { a -> ActionResult(true, "done: ${a::class.simpleName}") }
     private var provider: LlmProvider? = null
     private lateinit var chats: ChatRepository
 
@@ -53,7 +55,7 @@ class ConversationControllerTest {
             providers = { provider },
             actions = { a ->
                 actions += a
-                ActionResult(true, "done: ${a::class.simpleName}")
+                actionResult(a)
             },
             strings = FakeStrings,
             mainThread = { it() },
@@ -84,13 +86,100 @@ class ConversationControllerTest {
     fun runsPhoneActionsAndHidesTheTag() = runTest {
         provider = ScriptedProvider(listOf("""Alarm set. <action>{"type":"set_alarm","hour":7,"minute":0}</action>"""))
         val c = controller()
-        c.send("Wake me at 7")
+        c.send("I need to get up early tomorrow")
         advanceUntilIdle()
 
         assertEquals(listOf<PhoneAction>(PhoneAction.SetAlarm(7, 0, null)), actions)
         val reply = c.state.messages.last()
         assertEquals("Alarm set.", reply.text)
         assertEquals(listOf("done: SetAlarm"), reply.notes)
+    }
+
+    @Test
+    fun offlineCommandRunsWithoutTheAi() = runTest {
+        provider = null // no key: commands still work
+        val c = controller()
+        c.send("open WhatsApp")
+        advanceUntilIdle()
+
+        assertEquals(listOf<PhoneAction>(PhoneAction.OpenApp("WhatsApp")), actions)
+        assertEquals("done: OpenApp.", c.state.messages.last().text)
+        assertEquals(listOf("done: OpenApp."), speech.spoken)
+    }
+
+    @Test
+    fun unknownAppFromTheRulesGoesToTheAi() = runTest {
+        provider = ScriptedProvider(listOf("The pod bay doors are not an app."))
+        actionResult = { ActionResult(false, "not found", retryWithAi = true) }
+        val c = controller()
+        c.send("open the pod bay doors")
+        advanceUntilIdle()
+
+        assertEquals("The pod bay doors are not an app.", c.state.messages.last().text)
+    }
+
+    @Test
+    fun callGoesAheadWhenNobodyCancels() = runTest {
+        provider = null
+        val c = controller()
+        c.send("call Mom")
+        assertEquals(FakeStrings.of(R.string.confirm_call, "Mom"), c.state.confirm?.text)
+        assertTrue(actions.isEmpty()) // nothing happens during the countdown
+        advanceUntilIdle() // 3 s pass in silence
+
+        assertEquals(listOf<PhoneAction>(PhoneAction.Call("Mom")), actions)
+        assertEquals(null, c.state.confirm)
+        assertEquals(listOf("done: Call"), c.state.messages.last().notes)
+    }
+
+    @Test
+    fun sayingCancelStopsTheCall() = runTest {
+        provider = null
+        speech.heard = "no wait cancel"
+        val c = controller()
+        c.send("call Mom")
+        advanceUntilIdle()
+
+        assertTrue(actions.isEmpty())
+        assertEquals(listOf(FakeStrings.of(R.string.act_cancelled)), c.state.messages.last().notes)
+    }
+
+    @Test
+    fun cancelButtonStopsTheText() = runTest {
+        provider = null
+        val c = controller()
+        c.send("text Ravi saying running late")
+        c.answerConfirm(false)
+        advanceUntilIdle()
+
+        assertTrue(actions.isEmpty())
+    }
+
+    @Test
+    fun askModeNeedsAYes() = runTest {
+        provider = null
+        settings.confirmMode = ConfirmMode.ASK
+        val c = controller()
+        c.send("call Mom")
+        advanceUntilIdle()
+        assertTrue("silence is not a yes", actions.isEmpty())
+
+        speech.heard = "yes please"
+        c.send("call Mom")
+        advanceUntilIdle()
+        assertEquals(listOf<PhoneAction>(PhoneAction.Call("Mom")), actions)
+    }
+
+    @Test
+    fun callsFromTheAiAreConfirmedToo() = runTest {
+        provider = ScriptedProvider(listOf("""Calling Mom. <action>{"type":"call","contact":"Mom"}</action>"""))
+        speech.heard = "cancel"
+        val c = controller()
+        c.send("can you get my mother on the phone")
+        advanceUntilIdle()
+
+        assertTrue(actions.isEmpty())
+        assertEquals("Calling Mom.", c.state.messages.last().text)
     }
 
     @Test
@@ -171,22 +260,27 @@ private class ScriptedProvider(
     }
 }
 
-/** Records spoken sentences; speech "finishes" as soon as the run ends. */
+/** Records spoken sentences; speech "finishes" as soon as the run ends. Listening "hears" [heard]. */
 private class FakeSpeech : SpeechPort {
     val spoken = mutableListOf<String>()
+    var heard = ""
     private var runDone: (() -> Unit)? = null
+    private var listener: ListenCallbacks? = null
     override var isListening = false
 
     override fun listenUntilSilence(silenceMs: Long, callbacks: ListenCallbacks) {
         isListening = true
+        listener = callbacks
     }
 
     override fun finishListening() {
         isListening = false
+        listener?.also { listener = null }?.onDone(heard)
     }
 
     override fun cancelListening() {
         isListening = false
+        listener = null
     }
 
     override fun speak(text: String, onDone: () -> Unit) {

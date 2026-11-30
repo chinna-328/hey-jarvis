@@ -6,6 +6,7 @@ import com.screentalk.ui.chat.ChatViewModel
 object Routes {
     const val HOME = "home"
     const val SETTINGS = "settings"
+    const val AUTOMATION = "automation"
     private const val CHAT = "chat"
     const val CHAT_PATTERN = "$CHAT?${ChatViewModel.ARG_CHAT_ID}={${ChatViewModel.ARG_CHAT_ID}}"
 

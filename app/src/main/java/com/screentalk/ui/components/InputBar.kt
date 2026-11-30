@@ -64,6 +64,7 @@ fun InputBar(state: ConversationState, actions: InputActions, modifier: Modifier
         }
     }
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        state.confirm?.let { ConfirmBar(it, actions.onConfirm, Modifier.padding(bottom = 8.dp)) }
         if (photo != null) PendingPhoto(photo, actions.onClearPhoto)
         if (state.hint.isNotBlank() && !listening) {
             Text(

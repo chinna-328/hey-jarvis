@@ -41,6 +41,8 @@ class ChatViewModel(
 
     fun micPressed() = controller.micPressed()
 
+    fun answerConfirm(go: Boolean) = controller.answerConfirm(go)
+
     fun attachPhoto(jpeg: ByteArray) = controller.attachPhoto(jpeg)
 
     fun clearPhoto() = controller.clearPhoto()

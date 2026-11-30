@@ -15,6 +15,7 @@ complexity:
   TooManyFunctions:
     allowedFunctionsPerFile: 25
     allowedFunctionsPerClass: 25
+    allowedFunctionsPerObject: 25
 style:
   MagicNumber:
     ignorePropertyDeclaration: true

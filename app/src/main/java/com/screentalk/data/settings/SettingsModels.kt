@@ -49,3 +49,15 @@ object Languages {
         else -> "Hi, I'm Jarvis. How can I help?"
     }
 }
+
+/** What happens before Jarvis calls or texts someone. */
+enum class ConfirmMode {
+    /** Say "Calling Mom…", then do it unless the user says "cancel" within 3 seconds. */
+    COUNTDOWN,
+
+    /** Ask "Call Mom?" and only do it after "yes". */
+    ASK,
+
+    /** Open the dialer or message screen with everything filled in; the user taps Call or Send. */
+    SCREEN
+}

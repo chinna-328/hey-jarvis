@@ -26,6 +26,9 @@ data class UiMessage(
     val streaming: Boolean = false
 )
 
+/** "Calling Mom. Say cancel to stop." with a Cancel button ([ask]: also a Yes button). */
+data class ConfirmPrompt(val text: String, val ask: Boolean)
+
 /** Everything the chat UIs show for one conversation. Mutate on the main thread only; Compose observes it. */
 class ConversationState {
     val messages = mutableStateListOf<UiMessage>()
@@ -50,6 +53,9 @@ class ConversationState {
 
     /** True while the compact voice card should be visible. */
     var hudVisible by mutableStateOf(false)
+
+    /** Set while Jarvis is about to call or text someone and can still be cancelled. */
+    var confirm by mutableStateOf<ConfirmPrompt?>(null)
 
     /** Photo attached to the next message (not sent yet). */
     var pendingPhoto by mutableStateOf<ImageBitmap?>(null)

@@ -72,7 +72,10 @@ fun ChatScreen(onBack: () -> Unit, viewModel: ChatViewModel = viewModel(factory 
                     MessageList(state, onReadAloud = viewModel::readAloud)
                 }
             }
-            InputBar(state, InputActions(viewModel::send, viewModel::micPressed, pickPhoto, viewModel::clearPhoto))
+            InputBar(
+                state,
+                InputActions(viewModel::send, viewModel::micPressed, pickPhoto, viewModel::clearPhoto, viewModel::answerConfirm)
+            )
         }
     }
 }

@@ -3,6 +3,10 @@ package com.screentalk.conversation
 import com.screentalk.R
 import com.screentalk.actions.ActionExecutor
 import com.screentalk.actions.ActionParser
+import com.screentalk.actions.ActionResult
+import com.screentalk.actions.CommandRules
+import com.screentalk.actions.PhoneAction
+import com.screentalk.actions.needsConfirm
 import com.screentalk.core.StringResolver
 import com.screentalk.data.chat.Chat
 import com.screentalk.data.chat.ChatRepository
@@ -40,8 +44,10 @@ class ConversationDeps(
 )
 
 /**
- * One conversation, with the screen as context: listen (until a silence) → stream the reply from
- * the AI while speaking it sentence by sentence → run any phone actions → listen again.
+ * One conversation, with the screen as context: listen (until a silence) → common commands run
+ * right away offline ([CommandRules]); anything else streams a reply from the AI while speaking it
+ * sentence by sentence → run any phone actions (calls and texts after a chance to cancel,
+ * [ActionRunner]) → listen again.
  * Publishes everything to [state]; saves each message to chat history.
  */
 @Suppress("TooManyFunctions") // one cohesive state machine; helpers are small and private
@@ -59,6 +65,7 @@ class ConversationController(
     private var job: Job? = null
     private var active = false
     private var pendingPhoto: ByteArray? = null
+    private val runner = ActionRunner(state, deps, speech, scope) { setPhase(it) }
 
     /** Saved conversation id; created on the first message. */
     var chatId: String? = null
@@ -80,13 +87,8 @@ class ConversationController(
         reset(screen)
         state.appName = screen.appName.takeIf { it.isNotBlank() }
         state.thumbnail = screen.jpeg?.let { deps.images.thumbnail(it, SCREEN_THUMB_SAMPLE) }
-        if (settings.activeKey().isBlank()) {
-            showError(strings.get(R.string.conv_add_key, settings.provider.label))
-        } else if (listenNow) {
-            listen()
-        } else {
-            setPhase(Phase.IDLE)
-        }
+        // Without a key the offline commands still work; questions explain that a key is needed.
+        if (listenNow) listen() else setPhase(Phase.IDLE)
     }
 
     /** A chat inside the Jarvis app, with no screen. */
@@ -121,6 +123,7 @@ class ConversationController(
     }
 
     fun stop(notify: Boolean = true) {
+        runner.cancelAll()
         active = false
         job?.cancel()
         job = null
@@ -158,6 +161,9 @@ class ConversationController(
         val question = text.trim().ifBlank { if (photo != null) strings.get(R.string.conv_default_photo_question) else return }
         ask(question, photo)
     }
+
+    /** The Cancel / Yes buttons while Jarvis is about to call or text ([ConversationState.confirm]). */
+    fun answerConfirm(go: Boolean) = runner.answer(go)
 
     /** Speak a message again (long-press → Read aloud). */
     fun readAloud(text: String) {
@@ -238,6 +244,7 @@ class ConversationController(
         persist()
 
         val provider = deps.providers.current()
+        if (photo == null && runCommand(question, offlineOnly = provider == null)) return
         if (provider == null) {
             showError(strings.get(R.string.conv_add_key, settings.provider.label))
             return
@@ -264,16 +271,57 @@ class ConversationController(
         }
     }
 
+    /**
+     * Runs [question] as an offline command if [CommandRules] knows it. Returns false to let the AI
+     * answer instead (not a command, or it named an app or contact that doesn't exist).
+     */
+    private fun runCommand(question: String, offlineOnly: Boolean): Boolean {
+        val actions = CommandRules.match(question) ?: return false
+        val (gated, now) = actions.partition { it.needsConfirm }
+        val results = now.map(deps.actions::run)
+        val misheard = results.isNotEmpty() && results.all { it.retryWithAi } // e.g. "open the pod bay doors"
+        if (misheard && gated.isEmpty() && !offlineOnly) return false
+        val text = results.joinToString(" ") { sentence(it.message) }.ifBlank { strings.get(R.string.conv_on_it) }
+        val msgId = state.add(UiMessage(fromUser = false, text = text))
+        turns += Turn(Role.USER, question)
+        turns += Turn(Role.ASSISTANT, text)
+        persist()
+        state.speaking = text
+        if (settings.speakAnswers && results.isNotEmpty()) {
+            setPhase(Phase.SPEAKING)
+            speech.speak(text) { confirmThenContinue(gated, msgId) }
+        } else {
+            confirmThenContinue(gated, msgId)
+        }
+        return true
+    }
+
+    /** Calls and texts go through [ActionRunner]; their results become chips on the reply. */
+    private fun confirmThenContinue(gated: List<PhoneAction>, msgId: Long) {
+        if (!active) return
+        runner.confirmAll(gated, onResult = { r -> addNote(msgId, r) }) {
+            if (settings.keepListening && active) listen() else setPhase(Phase.IDLE)
+        }
+    }
+
+    private fun addNote(msgId: Long, r: ActionResult) {
+        state.update(msgId) { it.copy(notes = it.notes + r.message) }
+        persist()
+    }
+
+    private fun sentence(s: String) = if (s.endsWith('.') || s.endsWith('!') || s.endsWith('?')) s else "$s."
+
     /** One assistant reply being streamed in, spoken sentence by sentence. */
     private inner class StreamingReply(private val question: String, private val photo: ByteArray?) {
         private val speakOn = settings.speakAnswers
         private var id: Long? = null
         private val speaker = SentenceSpeaker(speech::speakQueued)
+        private var gated: List<PhoneAction> = emptyList()
 
         init {
             if (speakOn) {
                 speech.beginSpeech(
-                    onDone = { if (settings.keepListening && active) listen() else setPhase(Phase.IDLE) },
+                    onDone = { id?.let { confirmThenContinue(gated, it) } ?: listenOrIdle() },
                     onInterrupt = { listen() } // the user started talking over Jarvis
                 )
             }
@@ -297,7 +345,9 @@ class ConversationController(
                 answer.refused -> strings.get(R.string.conv_refused)
                 else -> AnswerText.clean(answer.text).ifBlank { strings.get(R.string.conv_no_answer) }
             }
-            val results = ActionParser.parse(answer.text).map(deps.actions::run)
+            val (confirmFirst, now) = ActionParser.parse(answer.text).partition { it.needsConfirm }
+            gated = confirmFirst
+            val results = now.map(deps.actions::run)
             val msgId = id ?: state.add(UiMessage(fromUser = false, text = text, streaming = true)).also { id = it }
             state.update(msgId) {
                 it.copy(text = text, usedWeb = answer.usedWeb, notes = results.map { r -> r.message }, streaming = false)
@@ -311,10 +361,8 @@ class ConversationController(
                 if (!speaker.spokeAnything && answer.text.isBlank()) speech.speakQueued(text)
                 results.filterNot { it.ok }.forEach { speech.speakQueued(it.message) }
                 speech.endSpeech()
-            } else if (settings.keepListening && active) {
-                listen()
             } else {
-                setPhase(Phase.IDLE)
+                confirmThenContinue(gated, msgId)
             }
         }
 
@@ -324,6 +372,8 @@ class ConversationController(
             showError(friendlyError(e, strings))
         }
     }
+
+    private fun listenOrIdle() = if (settings.keepListening && active) listen() else setPhase(Phase.IDLE)
 
     private fun showError(text: String) {
         state.add(UiMessage(fromUser = false, text = text, isError = true))

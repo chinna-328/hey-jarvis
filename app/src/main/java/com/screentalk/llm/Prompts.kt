@@ -21,14 +21,20 @@ object Prompts {
         - {"type":"set_alarm","hour":7,"minute":30,"label":"Gym"}   (24-hour time)
         - {"type":"set_timer","seconds":300,"label":"Tea"}
         - {"type":"remind","text":"Call the bank","in_minutes":30}  or  {"type":"remind","text":"...","hour":17,"minute":0}
-        - {"type":"call","contact":"Mom"}   (opens the dialer; the user taps call)
-        - {"type":"message","contact":"Ravi","text":"Running late","app":"whatsapp"}   (app: "sms" or "whatsapp"; opens it with the text filled in; the user taps send)
+        - {"type":"call","contact":"Mom"}   (the app confirms with the user first, then calls)
+        - {"type":"message","contact":"Ravi","text":"Running late","app":"whatsapp"}   (app: "sms" or "whatsapp"; SMS is sent after the user gets a chance to cancel; WhatsApp opens with the text filled in)
+        - {"type":"schedule_message","contact":"Mom","text":"Happy birthday!","hour":21,"minute":0}  or  with "in_minutes":30   (sends an SMS later)
         - {"type":"flashlight","on":true}
         - {"type":"navigate","place":"Charminar, Hyderabad"}
         - {"type":"play","query":"lofi beats","app":"youtube"}   (app: "youtube" or "spotify")
         - {"type":"open_settings","page":"wifi"}   (wifi, bluetooth, display, sound, battery, location, main)
         - {"type":"remember","fact":"User's name is Varun"}   (use when the user shares lasting personal info or says "remember …")
         - {"type":"forget","fact":"lives in Hyderabad"}   (when the user asks you to forget something)
+        - {"type":"media","command":"pause"}   (play, pause, next, previous: controls whatever is playing)
+        - {"type":"volume","direction":"up"}  or  {"type":"volume","percent":40}   (direction: up, down, mute, unmute)
+        - {"type":"dnd","on":true}   (Do Not Disturb)
+        - {"type":"system","control":"screenshot"}   (back, home, recents, lock, screenshot, notifications, quick_settings)
+        For a call or text, say in one short sentence who you're contacting; the app itself confirms before anything is sent. Don't ask "are you sure" yourself.
         Only use an action when the user clearly wants it done. Never claim an action happened without the tag. Never put action tags inside the spoken sentence.
     """.trimIndent()
 

@@ -6,6 +6,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.screentalk.ui.automation.AutomationScreen
 import com.screentalk.ui.chat.ChatScreen
 import com.screentalk.ui.chat.ChatViewModel
 import com.screentalk.ui.home.HomeScreen
@@ -30,6 +31,9 @@ fun JarvisNavHost(nav: NavHostController) {
                 }
             )
         ) { ChatScreen(onBack = { nav.popBackStack() }) }
-        composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.SETTINGS) {
+            SettingsScreen(onBack = { nav.popBackStack() }, onAutomation = { nav.navigate(Routes.AUTOMATION) })
+        }
+        composable(Routes.AUTOMATION) { AutomationScreen(onBack = { nav.popBackStack() }) }
     }
 }

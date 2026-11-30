@@ -1,5 +1,6 @@
 package com.screentalk.actions
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
@@ -19,19 +20,31 @@ import com.screentalk.core.AppLog
 import com.screentalk.core.StringResolver
 import com.screentalk.core.activitiesFor
 import com.screentalk.core.isInstalled
+import com.screentalk.data.activity.ActivityEntry
+import com.screentalk.data.activity.ActivityLog
 import com.screentalk.data.memory.MemoryRepository
+import com.screentalk.data.settings.ConfirmMode
+import com.screentalk.data.settings.SettingsRepository
 import java.util.Calendar
 
 /**
- * Carries out [PhoneAction]s with standard Android intents. Calls and messages only open the
- * dialer / messaging app with everything filled in — the user always taps Call or Send.
+ * Carries out [PhoneAction]s with standard Android intents. Calls and SMS go out directly (the
+ * conversation confirms first, see [ConfirmGate]) unless [ConfirmMode.SCREEN] is chosen or the
+ * permission is missing; then the dialer / message screen opens filled in for the user to tap.
+ * Everything sent on the user's behalf is written to the [ActivityLog].
  */
 class PhoneActions(
     private val context: Context,
     private val memory: MemoryRepository,
-    private val strings: StringResolver
+    private val strings: StringResolver,
+    private val settings: SettingsRepository,
+    private val activity: ActivityLog,
+    system: SystemActions
 ) : ActionExecutor {
     private val contacts = Contacts(context)
+    private val sms = SmsSender(context)
+    private val controls = DeviceControls(context, strings, system)
+    private val direct get() = settings.confirmMode != ConfirmMode.SCREEN
 
     override fun run(action: PhoneAction): ActionResult = try {
         dispatch(action)
@@ -41,36 +54,35 @@ class PhoneActions(
         fail(R.string.act_failed, e.message ?: e.javaClass.simpleName)
     } catch (e: CameraAccessException) {
         fail(R.string.act_failed, e.message ?: e.javaClass.simpleName)
+    } catch (e: IllegalArgumentException) {
+        fail(R.string.act_failed, e.message ?: e.javaClass.simpleName)
     }
 
     private fun dispatch(a: PhoneAction): ActionResult = when (a) {
         is PhoneAction.OpenApp -> openApp(a.name)
-
         is PhoneAction.SetAlarm -> setAlarm(a)
-
         is PhoneAction.SetTimer -> setTimer(a)
-
         is PhoneAction.Remind -> remind(a)
-
         is PhoneAction.Call -> call(a.contact)
-
         is PhoneAction.Message -> message(a)
-
         is PhoneAction.Flashlight -> flashlight(a.on)
-
         is PhoneAction.Navigate -> navigate(a.place)
-
         is PhoneAction.Play -> play(a)
-
         is PhoneAction.OpenSettings -> openSettings(a.page)
+        is PhoneAction.Remember, is PhoneAction.Forget -> memoryAction(a)
+        is PhoneAction.Media, is PhoneAction.Volume, is PhoneAction.DoNotDisturb, is PhoneAction.SystemControl -> controls.run(a)
+        is PhoneAction.ScheduleMessage -> scheduleMessage(a)
+    }
 
-        is PhoneAction.Remember -> {
+    private fun memoryAction(a: PhoneAction): ActionResult = when {
+        a is PhoneAction.Remember -> {
             memory.add(a.fact)
             ok(R.string.act_remembered)
         }
 
-        is PhoneAction.Forget ->
-            if (memory.forget(a.fact) > 0) ok(R.string.act_forgotten) else fail(R.string.act_not_remembered)
+        a is PhoneAction.Forget && memory.forget(a.fact) > 0 -> ok(R.string.act_forgotten)
+
+        else -> fail(R.string.act_not_remembered)
     }
 
     private fun openApp(name: String): ActionResult {
@@ -79,7 +91,7 @@ class PhoneActions(
             it.loadLabel(pm).toString() to
                 it.activityInfo.packageName
         }
-        val app = NameMatcher.best(name, apps) ?: return fail(R.string.act_app_not_found, name)
+        val app = NameMatcher.best(name, apps) ?: return fail(R.string.act_app_not_found, name).copy(retryWithAi = true)
         val intent = pm.getLaunchIntentForPackage(app.second) ?: return fail(R.string.act_app_cant_open, app.first)
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return ok(R.string.act_app_opened, app.first)
@@ -104,18 +116,24 @@ class PhoneActions(
         fail = strings.get(R.string.act_no_clock)
     )
 
-    private fun remind(a: PhoneAction.Remind): ActionResult {
+    /** In [inMinutes], or at [hour]:[minute] today (tomorrow if that's past). */
+    private fun timeFor(inMinutes: Int?, hour: Int?, minute: Int?): Long {
         val now = System.currentTimeMillis()
-        val at = if (a.inMinutes != null) {
-            now + a.inMinutes * MINUTE_MS
+        return if (inMinutes != null) {
+            now + inMinutes * MINUTE_MS
         } else {
             Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, a.hour ?: 0)
-                set(Calendar.MINUTE, a.minute ?: 0)
+                set(Calendar.HOUR_OF_DAY, hour ?: 0)
+                set(Calendar.MINUTE, minute ?: 0)
                 set(Calendar.SECOND, 0)
                 if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
             }.timeInMillis
         }
+    }
+
+    private fun remind(a: PhoneAction.Remind): ActionResult {
+        val now = System.currentTimeMillis()
+        val at = timeFor(a.inMinutes, a.hour, a.minute)
         val id = (now % Int.MAX_VALUE).toInt()
         val pending = PendingIntent.getBroadcast(
             context,
@@ -132,24 +150,66 @@ class PhoneActions(
 
     private fun call(contact: String): ActionResult {
         val (name, number) = contacts.lookup(contact) ?: return contactProblem(contact)
-        start(Intent(Intent.ACTION_DIAL, ("tel:" + Uri.encode(number)).toUri()))
+        val tel = ("tel:" + Uri.encode(number)).toUri()
+        if (direct && context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+            start(Intent(Intent.ACTION_CALL, tel))
+            activity.add(ActivityEntry.Kind.CALL, strings.get(R.string.log_called, name))
+            return ok(R.string.act_calling, name)
+        }
+        start(Intent(Intent.ACTION_DIAL, tel))
         return ok(R.string.act_dialer_ready, name)
+    }
+
+    private fun scheduleMessage(a: PhoneAction.ScheduleMessage): ActionResult {
+        val (name, number) = contacts.lookup(a.contact) ?: return contactProblem(a.contact)
+        if (!sms.allowed) return fail(R.string.act_need_sms)
+        val at = timeFor(a.inMinutes, a.hour, a.minute)
+        val id = (at % Int.MAX_VALUE).toInt()
+        val pending = PendingIntent.getBroadcast(
+            context,
+            id,
+            Intent(context, ScheduledMessageReceiver::class.java)
+                .putExtra(ScheduledMessageReceiver.EXTRA_NUMBER, number)
+                .putExtra(ScheduledMessageReceiver.EXTRA_NAME, name)
+                .putExtra(ScheduledMessageReceiver.EXTRA_TEXT, a.text),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        val c = Calendar.getInstance().apply { timeInMillis = at }
+        activity.add(
+            ActivityEntry.Kind.MESSAGE,
+            strings.get(R.string.log_scheduled, name, clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))
+        )
+        return ok(R.string.act_scheduled, name, clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))
     }
 
     private fun message(a: PhoneAction.Message): ActionResult {
         val (name, number) = contacts.lookup(a.contact) ?: return contactProblem(a.contact)
-        if (a.app == PhoneAction.Message.WHATSAPP) {
-            val pkg = WHATSAPP_PACKAGES.firstOrNull(::installed) ?: return fail(R.string.act_whatsapp_missing)
-            val url = "https://wa.me/${contacts.international(number)}?text=" + Uri.encode(a.text)
-            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return ok(R.string.act_whatsapp_ready, name)
+        return if (a.app == PhoneAction.Message.WHATSAPP) whatsapp(name, number, a.text) else sendSms(name, number, a.text)
+    }
+
+    private fun whatsapp(name: String, number: String, text: String): ActionResult {
+        val pkg = WHATSAPP_PACKAGES.firstOrNull(::installed) ?: return fail(R.string.act_whatsapp_missing)
+        val url = "https://wa.me/${contacts.international(number)}?text=" + Uri.encode(text)
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return ok(R.string.act_whatsapp_ready, name)
+    }
+
+    private fun sendSms(name: String, number: String, text: String): ActionResult {
+        if (direct && sms.allowed && text.isNotBlank()) {
+            sms.send(number, text)
+            activity.add(ActivityEntry.Kind.MESSAGE, strings.get(R.string.log_texted, name, text))
+            return ok(R.string.act_sms_sent, name)
         }
-        start(Intent(Intent.ACTION_SENDTO, ("smsto:" + Uri.encode(number)).toUri()).putExtra("sms_body", a.text))
+        start(Intent(Intent.ACTION_SENDTO, ("smsto:" + Uri.encode(number)).toUri()).putExtra("sms_body", text))
         return ok(R.string.act_sms_ready, name)
     }
 
-    private fun contactProblem(contact: String) =
-        if (!contacts.canRead) fail(R.string.act_need_contacts, contact) else fail(R.string.act_contact_not_found, contact)
+    private fun contactProblem(contact: String) = if (!contacts.canRead) {
+        fail(R.string.act_need_contacts, contact)
+    } else {
+        fail(R.string.act_contact_not_found, contact).copy(retryWithAi = true)
+    }
 
     private fun flashlight(on: Boolean): ActionResult {
         val cm = context.getSystemService(CameraManager::class.java)

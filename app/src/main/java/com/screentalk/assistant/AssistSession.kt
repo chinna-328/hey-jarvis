@@ -58,7 +58,7 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
     override fun onCreateContentView(): View = ComposeWindow(context, owner, onBack = ::hide) {
         ChatSheet(
             state = state,
-            input = InputActions(controller::send, controller::micPressed),
+            input = InputActions(controller::send, controller::micPressed, onConfirm = controller::answerConfirm),
             actions = SheetActions(
                 onClose = ::hide,
                 onOpenHistory = { openApp(controller.chatId) },

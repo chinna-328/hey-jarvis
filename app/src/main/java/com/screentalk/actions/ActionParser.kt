@@ -29,7 +29,33 @@ sealed interface PhoneAction {
     data class OpenSettings(val page: String) : PhoneAction
     data class Remember(val fact: String) : PhoneAction
     data class Forget(val fact: String) : PhoneAction
+
+    /** Media playback in whatever app is playing. */
+    data class Media(val command: Command) : PhoneAction {
+        enum class Command { PLAY, PAUSE, NEXT, PREVIOUS }
+    }
+
+    /** [direction] up/down/mute/unmute, or [percent] to set a level. */
+    data class Volume(val direction: Direction?, val percent: Int?) : PhoneAction {
+        enum class Direction { UP, DOWN, MUTE, UNMUTE }
+    }
+
+    data class DoNotDisturb(val on: Boolean) : PhoneAction
+
+    /** Back, home, lock screen, screenshot… done through the accessibility service. */
+    data class SystemControl(val control: Control) : PhoneAction {
+        enum class Control { BACK, HOME, RECENTS, LOCK, SCREENSHOT, NOTIFICATIONS, QUICK_SETTINGS }
+    }
+
+    /** Send an SMS later: in [inMinutes], or at [hour]:[minute] (today, or tomorrow if past). */
+    data class ScheduleMessage(val contact: String, val text: String, val inMinutes: Int?, val hour: Int?, val minute: Int?) : PhoneAction
 }
+
+/** Calls and texts go through a confirm step first (see [ConfirmGate]). */
+val PhoneAction.needsConfirm: Boolean
+    get() = this is PhoneAction.Call ||
+        (this is PhoneAction.Message && app == PhoneAction.Message.SMS) ||
+        this is PhoneAction.ScheduleMessage
 
 /** Reads the `<action>{json}</action>` tags the AI adds to a reply (see [com.screentalk.llm.Prompts]). */
 object ActionParser {
@@ -38,6 +64,7 @@ object ActionParser {
     private val MINUTES = 0..59
     private const val MAX_TIMER_S = 24 * 60 * 60
     private const val MAX_REMINDER_MIN = 7 * 24 * 60
+    private const val PERCENT_MAX = 100
 
     /** One parser per action type; each returns null when required fields are missing or out of range. */
     private val parsers: Map<String, (Fields) -> PhoneAction?> = mapOf(
@@ -52,7 +79,12 @@ object ActionParser {
         "play" to ::play,
         "open_settings" to { f -> PhoneAction.OpenSettings(f.str("page")?.lowercase() ?: "main") },
         "remember" to { f -> f.str("fact")?.let(PhoneAction::Remember) },
-        "forget" to { f -> f.str("fact")?.let(PhoneAction::Forget) }
+        "forget" to { f -> f.str("fact")?.let(PhoneAction::Forget) },
+        "media" to { f -> enumOf<PhoneAction.Media.Command>(f.str("command"))?.let(PhoneAction::Media) },
+        "volume" to ::volume,
+        "dnd" to { f -> PhoneAction.DoNotDisturb(f.bool("on", default = true)) },
+        "system" to { f -> enumOf<PhoneAction.SystemControl.Control>(f.str("control"))?.let(PhoneAction::SystemControl) },
+        "schedule_message" to ::scheduleMessage
     )
 
     /** All valid actions in [text]; malformed ones are ignored. */
@@ -90,6 +122,24 @@ object ActionParser {
         val app = f.str("app")?.lowercase().takeIf { it == PhoneAction.Play.SPOTIFY } ?: PhoneAction.Play.YOUTUBE
         return PhoneAction.Play(query, app)
     }
+
+    private fun volume(f: Fields): PhoneAction? {
+        val percent = f.int("percent")?.takeIf { it in 0..PERCENT_MAX }
+        val dir = enumOf<PhoneAction.Volume.Direction>(f.str("direction"))
+        return if (percent == null && dir == null) null else PhoneAction.Volume(dir, percent)
+    }
+
+    private fun scheduleMessage(f: Fields): PhoneAction? {
+        val contact = f.str("contact") ?: return null
+        val text = f.str("text") ?: return null
+        val inMin = f.int("in_minutes")?.takeIf { it in 1..MAX_REMINDER_MIN }
+        val h = f.int("hour")?.takeIf { it in HOURS }
+        val m = (f.int("minute") ?: 0).takeIf { it in MINUTES }
+        return if (inMin == null && h == null) null else PhoneAction.ScheduleMessage(contact, text, inMin, h, if (h != null) m else null)
+    }
+
+    private inline fun <reified E : Enum<E>> enumOf(name: String?): E? =
+        name?.let { n -> enumValues<E>().firstOrNull { it.name.equals(n.replace(' ', '_'), ignoreCase = true) } }
 
     /** Lenient field access: blank or "null" strings and non-numbers count as missing. */
     private class Fields(private val o: JSONObject) {

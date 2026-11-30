@@ -133,6 +133,12 @@ class SettingsRepository(
         get() = prefs.getFloat(KEY_PITCH, 1f)
         set(value) = prefs.edit { putFloat(KEY_PITCH, value.coerceIn(MIN_VOICE_SCALE, MAX_VOICE_SCALE)) }
 
+    // ---- automation
+
+    var confirmMode: ConfirmMode
+        get() = enumOrDefault(prefs.getString(KEY_CONFIRM, null), ConfirmMode.COUNTDOWN)
+        set(value) = prefs.edit { putString(KEY_CONFIRM, value.name) }
+
     // ---- privacy
 
     /** Ask for fingerprint, face or PIN when opening the Jarvis app. */
@@ -173,6 +179,7 @@ class SettingsRepository(
         private const val KEY_RATE = "speech_rate"
         private const val KEY_PITCH = "speech_pitch"
         private const val KEY_APP_LOCK = "app_lock"
+        private const val KEY_CONFIRM = "confirm_mode"
         private const val KEY_PRIVATE_APPS = "private_apps"
         private const val KEY_RETENTION = "retention_days"
 

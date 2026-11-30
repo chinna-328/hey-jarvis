@@ -1,6 +1,7 @@
 package com.screentalk.di
 
 import android.content.Context
+import com.screentalk.ScreenReaderService
 import com.screentalk.actions.ActionExecutor
 import com.screentalk.actions.PhoneActions
 import com.screentalk.capture.ScreenPrivacy
@@ -9,6 +10,7 @@ import com.screentalk.core.StringResolver
 import com.screentalk.core.SystemStatus
 import com.screentalk.core.crypto.EncryptedFiles
 import com.screentalk.core.crypto.KeystoreDataCipher
+import com.screentalk.data.activity.ActivityLog
 import com.screentalk.data.chat.ChatRepository
 import com.screentalk.data.memory.MemoryRepository
 import com.screentalk.data.retention.Retention
@@ -32,9 +34,12 @@ class AppContainer(context: Context) {
     val chats = ChatRepository(File(app.filesDir, "chats"), files)
     val memory = MemoryRepository(File(app.filesDir, "memory.json"), files)
     val providers = LlmProviderFactory(settings)
-    val actions: ActionExecutor = PhoneActions(app, memory, strings)
+    val activity = ActivityLog(File(app.filesDir, "activity.json"), files)
+    val actions: ActionExecutor = PhoneActions(app, memory, strings, settings, activity) { action ->
+        ScreenReaderService.instance?.performGlobalAction(action) == true
+    }
     val systemStatus = SystemStatus(app)
     val screenPrivacy = ScreenPrivacy(settings, strings)
-    val retention = Retention(settings, chats)
+    val retention = Retention(settings, chats).apply { register(activity::deleteOlderThan) }
     val appLock = AppLockState()
 }

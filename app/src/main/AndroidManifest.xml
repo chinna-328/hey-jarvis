@@ -11,6 +11,11 @@
     <!-- Phone actions: alarms/timers via the clock app; contacts to find who to call or message. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Automation: call and text directly (after a 3-second chance to cancel), and Do Not Disturb. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- Package visibility: find a real speech recognizer and the TTS engine. -->
     <queries>
@@ -96,6 +101,7 @@
         </service>
 
         <receiver android:name=".actions.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".actions.ScheduledMessageReceiver" android:exported="false" />
 
         <!-- Photos for "ask about this photo": camera output is shared through this provider. -->
         <provider

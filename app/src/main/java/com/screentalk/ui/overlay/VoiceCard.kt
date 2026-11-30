@@ -37,12 +37,13 @@ import androidx.compose.ui.unit.dp
 import com.screentalk.R
 import com.screentalk.conversation.ConversationState
 import com.screentalk.conversation.Phase
+import com.screentalk.ui.components.ConfirmBar
 import com.screentalk.ui.components.phaseLabel
 import com.screentalk.ui.components.spokenText
 
 /** Small card shown while talking by voice (wake word / long-press). Tap it to open the chat. */
 @Composable
-fun VoiceCard(state: ConversationState, onExpand: () -> Unit, onClose: () -> Unit) {
+fun VoiceCard(state: ConversationState, onExpand: () -> Unit, onClose: () -> Unit, onConfirm: (Boolean) -> Unit = {}) {
     val visible = remember { MutableTransitionState(false) }
     visible.targetState = state.hudVisible
     val cs = MaterialTheme.colorScheme
@@ -69,6 +70,7 @@ fun VoiceCard(state: ConversationState, onExpand: () -> Unit, onClose: () -> Uni
                 Column(Modifier.weight(1f).padding(top = 2.dp)) {
                     Text(phaseLabel(state.phase), style = MaterialTheme.typography.labelLarge, color = cs.primary)
                     CardBody(state)
+                    state.confirm?.let { ConfirmBar(it, onConfirm, Modifier.padding(top = 8.dp)) }
                 }
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.cd_close), tint = cs.onSurfaceVariant) }
             }
