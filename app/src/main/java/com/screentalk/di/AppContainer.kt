@@ -7,10 +7,14 @@ import com.screentalk.actions.ActionExecutor
 import com.screentalk.actions.PhoneActions
 import com.screentalk.automation.AutoReplier
 import com.screentalk.automation.BusyPolicy
+import com.screentalk.automation.CalendarTrigger
+import com.screentalk.automation.DefaultRoutines
 import com.screentalk.automation.ModeNotifier
 import com.screentalk.automation.ModeRepository
+import com.screentalk.automation.RoutineRepository
 import com.screentalk.calls.CallAssistant
 import com.screentalk.capture.ScreenPrivacy
+import com.screentalk.conversation.ConversationDeps
 import com.screentalk.core.AndroidStrings
 import com.screentalk.core.StringResolver
 import com.screentalk.core.SystemStatus
@@ -55,6 +59,8 @@ class AppContainer(context: Context) {
     private val busyPolicy = BusyPolicy()
     val autoReplier = AutoReplier(settings, modes, busyPolicy, activity, strings, modeNotifier)
     val calls = CallAssistant(app, settings, modes, busyPolicy, autoReplier, activity)
+    val calendarTrigger = CalendarTrigger(app, settings, modes)
+    val routines = RoutineRepository(File(app.filesDir, "routines.json"), files, DefaultRoutines.create(strings))
 
     val actions: ActionExecutor = PhoneActions(
         app,
@@ -66,4 +72,7 @@ class AppContainer(context: Context) {
     val screenPrivacy = ScreenPrivacy(settings, strings)
     val retention = Retention(settings, chats).apply { register(activity::deleteOlderThan) }
     val appLock = AppLockState()
+
+    /** What a conversation needs (overlay, assistant and in-app chats share these). */
+    fun conversationDeps() = ConversationDeps(settings, chats, memory, providers, actions, strings, routines = routines)
 }

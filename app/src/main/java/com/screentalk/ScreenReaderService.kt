@@ -9,7 +9,6 @@ import com.screentalk.R
 import com.screentalk.calls.CallWords
 import com.screentalk.capture.ScreenCapture
 import com.screentalk.conversation.ConversationController
-import com.screentalk.conversation.ConversationDeps
 import com.screentalk.conversation.ConversationState
 import com.screentalk.conversation.Phase
 import com.screentalk.llm.ScreenSnapshot
@@ -57,7 +56,7 @@ class ScreenReaderService : AccessibilityService() {
             state = state,
             speech = voice,
             scope = scope,
-            deps = ConversationDeps(c.settings, c.chats, c.memory, c.providers, c.actions, c.strings)
+            deps = c.conversationDeps()
         )
         controller.onPhaseChange = ::onPhase
         windows.showBubble {

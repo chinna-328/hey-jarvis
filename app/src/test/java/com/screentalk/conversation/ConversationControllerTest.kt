@@ -44,6 +44,7 @@ class ConversationControllerTest {
     private val actions = mutableListOf<PhoneAction>()
     private var actionResult: (PhoneAction) -> ActionResult = { a -> ActionResult(true, "done: ${a::class.simpleName}") }
     private var provider: LlmProvider? = null
+    private var routine: com.screentalk.automation.Routine? = null
     private lateinit var chats: ChatRepository
 
     private fun TestScope.controller(): ConversationController {
@@ -59,7 +60,8 @@ class ConversationControllerTest {
             },
             strings = FakeStrings,
             mainThread = { it() },
-            images = { _, _ -> null }
+            images = { _, _ -> null },
+            routines = { said -> routine?.takeIf { it.phrase == said } }
         )
         return ConversationController(ConversationState(), speech, this, deps).also { it.startBlank() }
     }
@@ -180,6 +182,24 @@ class ConversationControllerTest {
 
         assertTrue(actions.isEmpty())
         assertEquals("Calling Mom.", c.state.messages.last().text)
+    }
+
+    @Test
+    fun routineRunsOfflineStepsThenAsksTheAiTheRest() = runTest {
+        routine =
+            com.screentalk.automation.Routine(
+                "g",
+                "gym time",
+                listOf("turn on the torch", "What's a good warm-up?", "set a timer for 5 minutes")
+            )
+        val ai = ScriptedProvider(listOf("Try jumping jacks."))
+        provider = ai
+        val c = controller()
+        c.send("gym time")
+        advanceUntilIdle()
+
+        assertEquals(listOf(PhoneAction.Flashlight(true), PhoneAction.SetTimer(300, null)), actions)
+        assertEquals(listOf("gym time", "done: Flashlight. done: SetTimer.", "Try jumping jacks."), c.state.messages.map { it.text })
     }
 
     @Test

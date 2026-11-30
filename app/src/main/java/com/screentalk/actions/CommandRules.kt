@@ -72,6 +72,16 @@ object CommandRules {
                 """(?:turn off|stop|end|disable)\s+(?:the\s+)?(?:busy|driving|meeting|sleep)?\s*mode"""
         ) { one(PhoneAction.SetMode(com.screentalk.automation.Mode.OFF)) },
 
+        // ---- time and calendar (offline)
+        Rule(
+            """what(?:'?s| is)\s+(?:the\s+)?(?:time|date|day)(?:\s+(?:now|today))?|what time is it|""" +
+                """(?:time|samay)\s+(?:kya|kitna)\s+(?:hua|hai|ho gaya)|time\s+(?:entha|enta|ayyindi)"""
+        ) { one(PhoneAction.TellTime) },
+        Rule(
+            """(?:read|check|what'?s on|show)\s+(?:me\s+)?(?:my\s+)?(?:calendar|schedule|agenda)(?:\s+(?:for\s+)?today)?|""" +
+                """(?:what do i have|what'?s my schedule)\s+today|aaj\s+ka\s+schedule(?:\s+kya hai)?|eeroju\s+schedule(?:\s+enti)?"""
+        ) { one(PhoneAction.ReadCalendar) },
+
         // ---- ringing / ongoing calls
         Rule("""(?:answer|pick up|accept)(?:\s+(?:the|this)\s+call)?|(?:call\s+)?(?:uthao|utha lo|ettu)""") {
             one(PhoneAction.CallControl(PhoneAction.CallControl.Command.ANSWER))

@@ -3,6 +3,7 @@ package com.screentalk.ui.automation
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,7 +71,11 @@ fun AutomationScreen(onBack: () -> Unit, vm: AutomationViewModel = viewModel(fac
             context.getSystemService(RoleManager::class.java)?.takeIf { it.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) }
                 ?.let { askRole.launch(it.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)) }
         },
-        dnd = { context.startFirstAvailable(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+        dnd = { context.startFirstAvailable(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
+        calendar = { askPermissions.launch(arrayOf(Manifest.permission.READ_CALENDAR)) },
+        bluetooth = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) askPermissions.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))
+        }
     )
 
     Scaffold(
@@ -86,6 +91,8 @@ fun AutomationScreen(onBack: () -> Unit, vm: AutomationViewModel = viewModel(fac
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 32.dp)) {
             item("mode") { ModeSection(state, vm) }
             item("auto-reply") { AutoReplySection(state, vm, req) }
+            item("triggers") { TriggersSection(state, vm, req) }
+            item("routines") { RoutinesSection(state, vm) }
             item("calls") { CallsSection(state, vm, req) }
             item("confirm") {
                 SectionHeader(stringResource(R.string.automation_confirm))

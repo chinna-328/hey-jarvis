@@ -78,7 +78,7 @@ class ChatViewModel(
                     savedState = createSavedStateHandle(),
                     chats = c.chats,
                     voice = VoiceIO(app, c.settings, c.strings),
-                    deps = ConversationDeps(c.settings, c.chats, c.memory, c.providers, c.actions, c.strings)
+                    deps = c.conversationDeps()
                 )
             }
         }

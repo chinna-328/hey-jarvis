@@ -17,6 +17,10 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <!-- Modes that turn on by themselves: calendar meetings and the car's Bluetooth. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <!-- Package visibility: find a real speech recognizer and the TTS engine. -->
     <queries>
@@ -104,6 +108,15 @@
         <receiver android:name=".actions.ReminderReceiver" android:exported="false" />
         <receiver android:name=".actions.ScheduledMessageReceiver" android:exported="false" />
         <receiver android:name=".automation.EndModeReceiver" android:exported="false" />
+        <receiver android:name=".automation.CalendarCheckReceiver" android:exported="false" />
+        <receiver android:name=".automation.CarBluetoothReceiver" android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <!-- System broadcasts only; exempt from the background-broadcast limits. -->
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Reads messaging notifications to read them aloud and reply (user grants notification access). -->
         <service

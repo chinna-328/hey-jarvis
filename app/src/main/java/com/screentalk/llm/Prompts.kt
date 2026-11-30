@@ -33,6 +33,11 @@ object Prompts {
         - {"type":"media","command":"pause"}   (play, pause, next, previous: controls whatever is playing)
         - {"type":"volume","direction":"up"}  or  {"type":"volume","percent":40}   (direction: up, down, mute, unmute)
         - {"type":"dnd","on":true}   (Do Not Disturb)
+        - {"type":"read_messages"}  or with "app":"WhatsApp" / "contact":"Ravi"   (reads unread notifications aloud)
+        - {"type":"reply","contact":"Ravi","text":"On my way"}   (replies in that chat through its notification)
+        - {"type":"mode","mode":"driving"}   (busy, driving, meeting, sleep, off: auto-replies to calls and messages)
+        - {"type":"read_calendar"}   (today's events)
+        - {"type":"call_control","command":"end"}   (answer, reject, end)
         - {"type":"system","control":"screenshot"}   (back, home, recents, lock, screenshot, notifications, quick_settings)
         For a call or text, say in one short sentence who you're contacting; the app itself confirms before anything is sent. Don't ask "are you sure" yourself.
         Only use an action when the user clearly wants it done. Never claim an action happened without the tag. Never put action tags inside the spoken sentence.

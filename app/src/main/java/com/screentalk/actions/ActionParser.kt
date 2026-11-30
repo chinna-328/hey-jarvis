@@ -61,6 +61,12 @@ sealed interface PhoneAction {
         enum class Command { ANSWER, REJECT, END }
     }
 
+    /** "What time is it?", answered offline. */
+    data object TellTime : PhoneAction
+
+    /** The rest of today's calendar events. */
+    data object ReadCalendar : PhoneAction
+
     /** Send an SMS later: in [inMinutes], or at [hour]:[minute] (today, or tomorrow if past). */
     data class ScheduleMessage(val contact: String, val text: String, val inMinutes: Int?, val hour: Int?, val minute: Int?) : PhoneAction
 }
@@ -103,6 +109,7 @@ object ActionParser {
         "read_messages" to { f -> PhoneAction.ReadMessages(f.str("app"), f.str("contact")) },
         "reply" to { f -> f.str("text")?.let { PhoneAction.Reply(f.str("contact"), it) } },
         "mode" to { f -> enumOf<com.screentalk.automation.Mode>(f.str("mode"))?.let(PhoneAction::SetMode) },
+        "read_calendar" to { _ -> PhoneAction.ReadCalendar },
         "call_control" to { f -> enumOf<PhoneAction.CallControl.Command>(f.str("command"))?.let(PhoneAction::CallControl) }
     )
 

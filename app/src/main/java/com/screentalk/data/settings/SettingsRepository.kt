@@ -178,6 +178,20 @@ class SettingsRepository(
         get() = prefs.getString(KEY_MESSAGE_REPLY, null)?.takeIf { it.isNotBlank() }
         set(value) = prefs.edit { putString(KEY_MESSAGE_REPLY, value) }
 
+    /** Bluetooth address of the car: Driving mode while it's connected. */
+    var carDevice: String?
+        get() = prefs.getString(KEY_CAR, null)
+        set(value) = prefs.edit { putString(KEY_CAR, value) }
+
+    var carDeviceName: String?
+        get() = prefs.getString(KEY_CAR_NAME, null)
+        set(value) = prefs.edit { putString(KEY_CAR_NAME, value) }
+
+    /** Meeting mode during busy calendar events. */
+    var calendarMeetings: Boolean
+        get() = prefs.getBoolean(KEY_CALENDAR, false)
+        set(value) = prefs.edit { putBoolean(KEY_CALENDAR, value) }
+
     /** Jarvis turned Do Not Disturb on for a mode, so it may turn it off again. */
     var dndByJarvis: Boolean
         get() = prefs.getBoolean(KEY_DND_BY_JARVIS, false)
@@ -226,6 +240,9 @@ class SettingsRepository(
         private const val KEY_CONFIRM = "confirm_mode"
         private const val KEY_MODE = "mode"
         private const val KEY_DND_BY_JARVIS = "dnd_by_jarvis"
+        private const val KEY_CAR = "car_device"
+        private const val KEY_CAR_NAME = "car_device_name"
+        private const val KEY_CALENDAR = "calendar_meetings"
         private const val KEY_MODE_SOURCE = "mode_source"
         private const val KEY_AUDIENCE = "auto_reply_audience"
         private const val KEY_REPLY_MESSAGES = "auto_reply_messages"

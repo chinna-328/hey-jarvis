@@ -6,5 +6,7 @@ class AutomationRequests(
     val callControl: () -> Unit,
     val notificationAccess: () -> Unit,
     val callerId: () -> Unit,
-    val dnd: () -> Unit
+    val dnd: () -> Unit,
+    val calendar: () -> Unit,
+    val bluetooth: () -> Unit
 )

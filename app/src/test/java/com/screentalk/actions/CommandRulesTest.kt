@@ -120,6 +120,16 @@ class CommandRulesTest {
     }
 
     @Test
+    fun timeAndCalendar() {
+        check("what time is it", PhoneAction.TellTime)
+        check("what's the date today", PhoneAction.TellTime)
+        check("time kya hua", PhoneAction.TellTime)
+        check("time entha", PhoneAction.TellTime)
+        check("what's on my calendar today", PhoneAction.ReadCalendar)
+        check("aaj ka schedule kya hai", PhoneAction.ReadCalendar)
+    }
+
+    @Test
     fun questionsGoToTheAi() {
         miss("what's the weather in Hyderabad")
         miss("explain this page")

@@ -13,7 +13,6 @@ import com.screentalk.capture.Jpeg
 import com.screentalk.capture.ScreenCapture
 import com.screentalk.capture.TextCollector
 import com.screentalk.conversation.ConversationController
-import com.screentalk.conversation.ConversationDeps
 import com.screentalk.conversation.ConversationState
 import com.screentalk.llm.ScreenSnapshot
 import com.screentalk.overlay.ComposeWindow
@@ -43,7 +42,7 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
         state = state,
         speech = voice,
         scope = scope,
-        deps = ConversationDeps(deps.settings, deps.chats, deps.memory, deps.providers, deps.actions, deps.strings)
+        deps = deps.conversationDeps()
     )
 
     private var text = TextCollector()

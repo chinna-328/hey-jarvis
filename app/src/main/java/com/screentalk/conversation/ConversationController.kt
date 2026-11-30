@@ -7,6 +7,8 @@ import com.screentalk.actions.ActionResult
 import com.screentalk.actions.CommandRules
 import com.screentalk.actions.PhoneAction
 import com.screentalk.actions.needsConfirm
+import com.screentalk.automation.Routine
+import com.screentalk.automation.RoutineSource
 import com.screentalk.core.StringResolver
 import com.screentalk.data.chat.Chat
 import com.screentalk.data.chat.ChatRepository
@@ -15,6 +17,7 @@ import com.screentalk.data.memory.MemoryRepository
 import com.screentalk.data.settings.SettingsRepository
 import com.screentalk.llm.Answer
 import com.screentalk.llm.AnswerText
+import com.screentalk.llm.LlmProvider
 import com.screentalk.llm.Prompts
 import com.screentalk.llm.ProviderSource
 import com.screentalk.llm.RequestContext
@@ -40,7 +43,8 @@ class ConversationDeps(
     val actions: ActionExecutor,
     val strings: StringResolver,
     val mainThread: MainThread = AndroidMainThread,
-    val images: ImageDecoder = AndroidImageDecoder
+    val images: ImageDecoder = AndroidImageDecoder,
+    val routines: RoutineSource = RoutineSource { null }
 )
 
 /**
@@ -244,11 +248,18 @@ class ConversationController(
         persist()
 
         val provider = deps.providers.current()
+        val routine = if (photo == null) deps.routines.match(question) else null
+        if (routine != null) return runRoutine(routine, provider)
         if (photo == null && runCommand(question, offlineOnly = provider == null)) return
         if (provider == null) {
             showError(strings.get(R.string.conv_add_key, settings.provider.label))
             return
         }
+        askAi(screen, question, photo, provider)
+    }
+
+    /** Streams the AI's answer to [question] (the user's message is already shown). */
+    private fun askAi(screen: ScreenSnapshot, question: String, photo: ByteArray?, provider: LlmProvider) {
         setPhase(Phase.THINKING)
         val reply = StreamingReply(question, photo)
         val history = turns.toList()
@@ -281,6 +292,31 @@ class ConversationController(
         val results = now.map(deps.actions::run)
         val misheard = results.isNotEmpty() && results.all { it.retryWithAi } // e.g. "open the pod bay doors"
         if (misheard && gated.isEmpty() && !offlineOnly) return false
+        showLocal(question, results, gated, then = ::listenOrIdle)
+        return true
+    }
+
+    /**
+     * A routine: its offline steps run on the phone; the rest ("What's the weather?") go to the AI
+     * as one question afterwards.
+     */
+    private fun runRoutine(routine: Routine, provider: LlmProvider?) {
+        val local = mutableListOf<PhoneAction>()
+        val forAi = mutableListOf<String>()
+        routine.steps.forEach { step -> CommandRules.match(step)?.let(local::addAll) ?: forAi.add(step) }
+        val (gated, now) = local.partition { it.needsConfirm }
+        val askAfter = {
+            if (forAi.isNotEmpty() && provider != null && active) {
+                askAi(snapshot ?: ScreenSnapshot.NONE, forAi.joinToString(" "), null, provider)
+            } else {
+                listenOrIdle()
+            }
+        }
+        if (local.isEmpty()) askAfter() else showLocal(routine.phrase, now.map(deps.actions::run), gated, askAfter)
+    }
+
+    /** Shows and speaks what offline actions did, confirms any calls or texts, then runs [then]. */
+    private fun showLocal(question: String, results: List<ActionResult>, gated: List<PhoneAction>, then: () -> Unit) {
         val text = results.joinToString(" ") { sentence(it.message) }.ifBlank { strings.get(R.string.conv_on_it) }
         val msgId = state.add(UiMessage(fromUser = false, text = text))
         turns += Turn(Role.USER, question)
@@ -289,19 +325,16 @@ class ConversationController(
         state.speaking = text
         if (settings.speakAnswers && results.isNotEmpty()) {
             setPhase(Phase.SPEAKING)
-            speech.speak(text) { confirmThenContinue(gated, msgId) }
+            speech.speak(text) { confirmThenContinue(gated, msgId, then) }
         } else {
-            confirmThenContinue(gated, msgId)
+            confirmThenContinue(gated, msgId, then)
         }
-        return true
     }
 
     /** Calls and texts go through [ActionRunner]; their results become chips on the reply. */
-    private fun confirmThenContinue(gated: List<PhoneAction>, msgId: Long) {
+    private fun confirmThenContinue(gated: List<PhoneAction>, msgId: Long, then: () -> Unit = ::listenOrIdle) {
         if (!active) return
-        runner.confirmAll(gated, onResult = { r -> addNote(msgId, r) }) {
-            if (settings.keepListening && active) listen() else setPhase(Phase.IDLE)
-        }
+        runner.confirmAll(gated, onResult = { r -> addNote(msgId, r) }, then = then)
     }
 
     private fun addNote(msgId: Long, r: ActionResult) {

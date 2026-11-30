@@ -56,6 +56,7 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
     private val contacts = Contacts(context)
     private val sms = SmsSender(context)
     private val controls = DeviceControls(context, strings, deps.system)
+    private val info = InfoActions(context, strings)
     private val messages = MessageActions(deps.inbox, deps.modes, deps.calls, strings, activity) { message(it) }
     private val direct get() = settings.confirmMode != ConfirmMode.SCREEN
 
@@ -83,6 +84,7 @@ class PhoneActions(private val context: Context, deps: ActionDeps) : ActionExecu
         is PhoneAction.Media, is PhoneAction.Volume, is PhoneAction.DoNotDisturb, is PhoneAction.SystemControl -> controls.run(a)
         is PhoneAction.ScheduleMessage -> scheduleMessage(a)
         is PhoneAction.ReadMessages, is PhoneAction.Reply, is PhoneAction.SetMode, is PhoneAction.CallControl -> messages.run(a)
+        is PhoneAction.TellTime, is PhoneAction.ReadCalendar -> info.run(a)
     }
 
     private fun launch(a: PhoneAction): ActionResult = when (a) {
